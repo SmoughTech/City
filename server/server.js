@@ -1,10 +1,21 @@
-// City — dedicated server. The core hub carries the connections and the tick; this file is the game.
+// City — dedicated server. The core hub carries the connections and the tick; this file wires the game together:
+// players, the clock, citizens, traffic, cars and fights, and what each player is sent.
 const path = require('path');
 const CITY = require('../shared/city.js');
 const MOVE = require('../core/shared/move.js');
 const { Hub } = require('../core/server/hub.js');
 const { Store } = require('../core/server/store.js');
+const { Life } = require('./life.js');
+const { Traffic } = require('./traffic.js');
+const { Vehicles } = require('./vehicles.js');
+const { Combat } = require('./combat.js');
 const VERSION = (() => { try { return require('../package.json').version; } catch (e) { return '?'; } })();
+
+const VIEW = 140;        // how far away citizens and cars are sent to a player
+const TRAFFIC = 90;      // cars on the roads
+
+// what a citizen is up to, as a small number for the wire (the client has the words)
+const DOING = { home: 1, work: 2, shopping: 3, lunch: 4, 'lunch in the park': 5, 'in the park': 6, 'out for a walk': 7, 'heading home': 8, 'shaken up': 9 };
 
 function start(opts = {}) {
   const log = opts.log || (m => console.log(`[city] ${m}`));
@@ -13,11 +24,30 @@ function start(opts = {}) {
   const seed = opts.seed || saved.seed || 1;
   const city = CITY.gen(seed);
   const W = CITY.world(city);
-  const profiles = saved.profiles || {};   // by lower-case name: last place and look
-  const players = new Map();               // hub client id -> player
-  const hub = new Hub({ port: opts.port, protocol: CITY.PROTOCOL, tickRate: 30, sendEvery: 2, log, onListen: opts.onListen, onError: e => { clearInterval(saver); if (opts.onError) opts.onError(e); } });
+  const profiles = saved.profiles || {};
+  const players = new Map();
+  const clock = { h: opts.hour != null ? opts.hour : saved.clock != null ? saved.clock : CITY.CLOCK.start, hour() { return this.h; } };
   const r2 = v => Math.round(v * 100) / 100;
-  let dirty = false;
+  const TRAF = opts.traffic != null ? opts.traffic : TRAFFIC;
+  let saver = null;
+  const hub = new Hub({ port: opts.port, protocol: CITY.PROTOCOL, tickRate: 30, sendEvery: 2, log, onListen: opts.onListen, onError: e => { clearInterval(saver); if (opts.onError) opts.onError(e); } });
+
+  // events go to players near where they happen (or everyone)
+  const ev = (m, x, z) => {
+    const s = JSON.stringify(m);
+    for (const p of players.values()) if (x == null || Math.hypot(p.s.x - x, p.s.z - z) < VIEW) hub.send(p.c, s);
+  };
+  const send = (p, m) => hub.send(p.c, m);
+
+  const lifeCtx = { city, W, clock, rand: CITY.rng(seed * 31 + 7), population: opts.population };
+  const life = Life(lifeCtx);
+  life.populate();
+  const traffic = Traffic({ rand: CITY.rng(seed * 17 + 3) });
+  const combat = Combat({ players, life, W, ev, rand: CITY.rng(seed * 13 + 1) });
+  lifeCtx.react = combat.steer;
+  const cars = Vehicles({ city, W, players, life, traffic, combat, ev, send, rand: CITY.rng(seed * 7 + 5) });
+  for (let i = 0; i < TRAF; i++) cars.addTraffic();
+  const nearPlayers = (x, z) => { for (const p of players.values()) if (Math.hypot(p.s.x - x, p.s.z - z) < 110) return true; return false; };
 
   const pub = p => ({ id: p.id, name: p.name, look: p.look });
 
@@ -30,11 +60,10 @@ function start(opts = {}) {
       const look = CITY.cleanLook(m.look || (prof && prof.look));
       const at = prof && prof.x != null ? prof : CITY.spawn(city);
       const s = MOVE.fresh(at.x, W.ground(at.x, at.z, (at.y || 0) + 2), at.z, at.yaw || 0);
-      const p = { id: c.id, c, name, key, look, s, q: [], seq: 0, last: { mx: 0, mz: 0, gait: 1, jump: 0 } };
+      const p = { id: c.id, c, name, key, look, s, q: [], seq: 0, last: { mx: 0, mz: 0, gait: 1, jump: 0 }, hp: 100, down: 0, veh: 0, seat: 0, combatUntil: 0, knownN: new Set(), knownV: new Set() };
       players.set(c.id, p);
-      profiles[key] = { x: s.x, y: s.y, z: s.z, yaw: s.yaw, look, seen: Date.now() };
-      dirty = true;
-      hub.send(c, { t: 'welcome', id: c.id, seed, version: VERSION, server: process.env.SERVER_NAME || 'City', me: pub(p), at: [r2(s.x), r2(s.y), r2(s.z), r2(s.yaw)], players: [...players.values()].filter(o => o !== p).map(pub) });
+      keep(p);
+      hub.send(c, { t: 'welcome', id: c.id, seed, version: VERSION, server: process.env.SERVER_NAME || 'City', me: pub(p), at: [r2(s.x), r2(s.y), r2(s.z), r2(s.yaw)], h: clock.h, tm: hub.time, pk: [...cars.taken], players: [...players.values()].filter(o => o !== p).map(pub) });
       hub.broadcast({ t: 'add', p: pub(p) }, c);
       hub.broadcast({ t: 'sys', text: `${name} arrived in the city.` });
       log(`${name} joined (${players.size} online)`);
@@ -42,6 +71,7 @@ function start(opts = {}) {
     },
     leave(c) {
       const p = players.get(c.id); if (!p) return;
+      if (p.veh) { const v = cars.all.get(p.veh); if (v) { v.seats[p.seat] = null; const sin = Math.sin(v.s.yaw), cos = Math.cos(v.s.yaw); p.s.x = v.s.x + cos * (v.T.w / 2 + 0.6); p.s.z = v.s.z - sin * (v.T.w / 2 + 0.6); } p.veh = 0; }
       players.delete(c.id);
       keep(p);
       hub.broadcast({ t: 'del', id: p.id });
@@ -50,10 +80,10 @@ function start(opts = {}) {
     },
     message(c, m) {
       const p = players.get(c.id); if (!p) return;
+      const t = hub.time;
       if (m.t === 'in') {
-        // one input per client frame of 1/30 s; keep a short queue so a burst does not turn into lag
-        const inp = { s: m.s | 0, mx: +m.mx || 0, mz: +m.mz || 0, gait: m.gait === 0 || m.gait === 2 ? m.gait : 1, jump: m.jump ? 1 : 0 };
-        if (!isFinite(inp.mx) || !isFinite(inp.mz)) return;
+        const inp = { s: m.s | 0, mx: +m.mx || 0, mz: +m.mz || 0, gait: m.gait === 0 || m.gait === 2 ? m.gait : 1, jump: m.jump ? 1 : 0, th: +m.th || 0, st: +m.st || 0, hb: m.hb ? 1 : 0, face: m.face == null ? null : +m.face };
+        if (![inp.mx, inp.mz, inp.th, inp.st].every(isFinite) || (inp.face != null && !isFinite(inp.face))) return;
         p.q.push(inp); if (p.q.length > 12) p.q.splice(0, p.q.length - 12);
       } else if (m.t === 'chat') {
         const text = String(m.text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -61,37 +91,86 @@ function start(opts = {}) {
       } else if (m.t === 'look') {
         p.look = CITY.cleanLook(m.look); keep(p);
         hub.broadcast({ t: 'look', id: p.id, look: p.look });
-      }
+      } else if (m.t === 'use') cars.use(p, t);
+      else if (m.t === 'punch') combat.punch(p, t);
     },
-    tick(dt) {
+    tick(dt, t) {
+      clock.h += dt / CITY.CLOCK.secPerHour;
+      // players: each input moves them (on foot) or their car (at the wheel)
       for (const p of players.values()) {
+        let v = p.veh ? cars.all.get(p.veh) : null;
+        if (p.veh && !v) { p.veh = 0; v = null; }
         const n = p.q.length > 4 ? 2 : 1;
         for (let i = 0; i < n; i++) {
-          const inp = p.q.shift();
-          if (inp) { p.last = inp; p.seq = inp.s; MOVE.step(p.s, inp, dt, W); }
-          else MOVE.step(p.s, { mx: p.last.mx, mz: p.last.mz, gait: p.last.gait, jump: 0 }, dt, W); // keep moving through a late packet
+          let inp = p.q.shift();
+          if (inp) { p.last = inp; p.seq = inp.s; } else inp = Object.assign({}, p.last, { jump: 0 });
+          if (v) { if (p.seat === 0) cars.drive(v, p.down ? {} : inp, dt); continue; }
+          const fight = t < p.combatUntil;
+          const mi = p.down ? { mx: 0, mz: 0, gait: 1 } : { mx: inp.mx, mz: inp.mz, gait: fight ? Math.min(1, inp.gait) : inp.gait, jump: inp.jump, face: fight ? inp.face : null };
+          MOVE.step(p.s, mi, dt, W);
         }
       }
+      cars.step(dt, t);
+      const people = [];
+      for (const n of life.out) if (n.state !== 'down') people.push(n);
+      for (const p of players.values()) if (!p.veh) people.push({ x: p.s.x, z: p.s.z, vx: p.s.vx, vz: p.s.vz });
+      traffic.step(dt, t, [...cars.all.values()], people);
+      if ((hub.tickNo & 1) === 0) life.step(dt * 2, t);
+      combat.step(dt, t);
+      // keep the roads full, topping up where nobody is looking
+      if (TRAF && traffic.cars.size < TRAF && hub.tickNo % 30 === 0) cars.addTraffic(nearPlayers);
     },
     snapshot(c) {
       const me = players.get(c.id); if (!me) return null;
-      const s = me.s, ps = [];
-      for (const p of players.values()) if (p !== me) { const q = p.s; ps.push([p.id, r2(q.x), r2(q.y), r2(q.z), r2(q.yaw), r2(q.vx), r2(q.vz), q.g]); }
-      return { t: 's', tm: r2(hub.time), a: me.seq, rtt: c.rtt, me: [r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.g, r2(s.yaw)], p: ps };
+      const t = hub.time, out = { t: 's', tm: r2(t), a: me.seq, rtt: c.rtt };
+      if (hub.tickNo % 30 === 0) out.h = Math.round(clock.h * 1000) / 1000;
+      const mv = me.veh ? cars.all.get(me.veh) : null;
+      if (mv && me.seat === 0) { const s = mv.s; out.mv = [r2(s.x), r2(s.y), r2(s.z), Math.round(s.yaw * 1000) / 1000, r2(s.vx), r2(s.vz), Math.round(s.w * 1000) / 1000, Math.round(s.steer * 1000) / 1000]; }
+      else if (!mv) { const s = me.s; out.me = [r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.g, r2(s.yaw)]; }
+      out.st = [Math.max(0, Math.round(me.hp)), (t < me.combatUntil ? 1 : 0) | (me.down ? 2 : 0), me.veh, me.seat];
+      const ps = [];
+      for (const p of players.values()) if (p !== me) { const q = p.s; ps.push([p.id, r2(q.x), r2(q.y), r2(q.z), r2(q.yaw), r2(q.vx), r2(q.vz), q.g, (t < p.combatUntil ? 1 : 0) | (p.down ? 2 : 0), p.veh, p.seat]); }
+      out.p = ps;
+      // citizens and cars nearby; introduce new ones, say goodbye to ones out of range
+      const x = me.s.x, z = me.s.z, n = [], ni = [], seen = new Set();
+      // citizens go out at half the rate (7.5 a second): there are many of them and they walk slowly
+      const crowd = hub.tickNo % 4 === 0;
+      if (crowd) life.around(x, z, VIEW, e => {
+        if (Math.abs(e.x - x) > VIEW || Math.abs(e.z - z) > VIEW) return;
+        seen.add(e.id);
+        if (!me.knownN.has(e.id)) { me.knownN.add(e.id); ni.push([e.id, e.look, e.name, e.job, e.work ? e.work.name || '' : '']); }
+        const flags = (e.state === 'down' ? 4 : 0) | (e.state === 'fight' ? 8 : 0) | (e.state === 'wait' || e.state === 'idle' ? 16 : 0) | (e.state === 'flee' ? 32 : 0);
+        n.push([e.id, Math.round(e.x * 20), Math.round(e.z * 20), Math.round(e.yaw * 100), flags, Math.round(Math.hypot(e.vx, e.vz) * 10), DOING[e.doing] || 0]);
+      });
+      const ng = [];
+      if (crowd) for (const id of me.knownN) if (!seen.has(id)) { me.knownN.delete(id); ng.push(id); }
+      const v = [], vi = [], vs = new Set();
+      for (const car of cars.all.values()) {
+        const s = car.s; if (Math.abs(s.x - x) > VIEW || Math.abs(s.z - z) > VIEW) continue;
+        vs.add(car.id);
+        if (!me.knownV.has(car.id)) { me.knownV.add(car.id); vi.push([car.id, car.t, car.c, car.npc || 0]); }
+        const sp = s.vx * Math.sin(s.yaw) + s.vz * Math.cos(s.yaw);
+        v.push([car.id, Math.round(s.x * 20), Math.round(s.z * 20), Math.round(s.yaw * 1000), Math.round(sp * 10), Math.round(s.steer * 100), car.seats[0] || (car.npc ? -1 : 0), Math.round(s.y * 100)]);
+      }
+      const vg = [];
+      for (const id of me.knownV) if (!vs.has(id)) { me.knownV.delete(id); vg.push(id); }
+      if (crowd) out.n = n; if (ni.length) out.ni = ni; if (ng.length) out.ng = ng;
+      out.v = v; if (vi.length) out.vi = vi; if (vg.length) out.vg = vg;
+      return out;
     }
   });
 
-  function keep(p) { profiles[p.key] = { x: r2(p.s.x), y: r2(p.s.y), z: r2(p.s.z), yaw: r2(p.s.yaw), look: p.look, seen: Date.now() }; dirty = true; }
-  function save() { for (const p of players.values()) keep(p); if (!dirty) return; if (store.save({ v: 1, seed, profiles })) dirty = false; }
-  var saver = setInterval(save, 60000);
+  function keep(p) { profiles[p.key] = { x: r2(p.s.x), y: r2(p.s.y), z: r2(p.s.z), yaw: r2(p.s.yaw), look: p.look, seen: Date.now() }; }
+  function save() { for (const p of players.values()) keep(p); store.save({ v: 2, seed, clock: Math.round(clock.h * 1000) / 1000, profiles }); }
+  saver = setInterval(save, 60000);
 
   return {
-    hub, city, world: W, players, profiles, save,
+    hub, city, world: W, players, profiles, save, life, traffic, cars, combat, clock,
     stop() { clearInterval(saver); save(); hub.stop(); }
   };
 }
 
-module.exports = { start };
+module.exports = { start, DOING };
 
 if (require.main === module) {
   const srv = start({ port: +process.env.PORT || 7778, save: process.env.SAVE || path.join(__dirname, 'data', 'world.json'), seed: +process.env.SEED || 0 });

@@ -41,10 +41,12 @@
     else if (s.g && s.vy <= 0 && s.y - gh < p.stepUp) { s.y = gh; s.vy = 0; }
     else s.g = 0;
 
-    if (ml > 0.05) {
-      const want = Math.atan2(mx, mz);
+    // facing: where you are going, or where you are aiming (inp.face) while squared up for a fight
+    const aim = inp.face != null && isFinite(inp.face);
+    if (ml > 0.05 || aim) {
+      const want = aim ? inp.face : Math.atan2(mx, mz);
       let d = want - s.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-      const turn = (s.g ? 12 : 5) * dt;
+      const turn = (aim ? 16 : s.g ? 12 : 5) * dt;
       s.yaw += Math.abs(d) < turn ? d : Math.sign(d) * turn;
       s.yaw = Math.atan2(Math.sin(s.yaw), Math.cos(s.yaw));
     }

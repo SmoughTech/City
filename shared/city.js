@@ -4,7 +4,7 @@
   const C = factory();
   if (typeof module === 'object' && module.exports) module.exports = C; else root.CITY = C;
 })(typeof self !== 'undefined' ? self : this, function () {
-  const PROTOCOL = 1;
+  const PROTOCOL = 2;
 
   /* ---------- grid ---------- */
   const ROAD = 12;          // kerb to kerb: two driving lanes and a parking lane each side
@@ -74,6 +74,7 @@
     }
     streets(C, R);
     for (const bd of C.buildings) addBox(C, bd.x0, bd.z0, bd.x1, bd.z1, 0, bd.h + 1, 'bld');
+    places(C, R);
     return C;
   }
 
@@ -238,8 +239,8 @@
       if (R.chance(0.6)) { const [x, z] = at(R.range(20, 50), 0.7); prop(C, 'bin', x, z, face, {}); }
       if (R.chance(0.25)) { const [x, z] = at(R.range(20, 50), 1.1); prop(C, 'bench', x, z, face + Math.PI, {}); }
     }
-    // traffic lights stand at every corner, facing across the junction
-    for (const [x, z, a] of [[b.x0 + 0.7, b.z0 + 0.7, -Math.PI * 0.75], [b.x1 - 0.7, b.z0 + 0.7, Math.PI * 0.75], [b.x0 + 0.7, b.z1 - 0.7, -Math.PI * 0.25], [b.x1 - 0.7, b.z1 - 0.7, Math.PI * 0.25]]) prop(C, 'light', x, z, a, {});
+    // traffic lights at every corner: one head faces traffic coming along the street in x, one along the street in z
+    for (const [x, z, fx, fz] of [[b.x0 + 0.7, b.z0 + 0.7, 1, 1], [b.x1 - 0.7, b.z0 + 0.7, -1, 1], [b.x0 + 0.7, b.z1 - 0.7, 1, -1], [b.x1 - 0.7, b.z1 - 0.7, -1, -1]]) prop(C, 'light', x, z, 0, { fx, fz });
   }
 
   function streets(C, R) {
@@ -254,10 +255,16 @@
     }
   }
 
-  const CAR_TYPES = [{ k: 'sedan', w: 1.85, l: 4.5, h: 1.45 }, { k: 'hatch', w: 1.8, l: 3.9, h: 1.5 }, { k: 'coupe', w: 1.85, l: 4.3, h: 1.3 }, { k: 'van', w: 2, l: 4.9, h: 2.1 }];
+  // sizes and handling: mass kg, engine force N, top speed m/s, grip (tyre friction), steering lock rad
+  const CAR_TYPES = [
+    { k: 'sedan', w: 1.85, l: 4.5, h: 1.45, mass: 1400, engine: 9000, top: 52, grip: 1.05, lock: 0.6 },
+    { k: 'hatch', w: 1.8, l: 3.9, h: 1.5, mass: 1150, engine: 7200, top: 46, grip: 1.0, lock: 0.65 },
+    { k: 'coupe', w: 1.85, l: 4.3, h: 1.3, mass: 1300, engine: 12500, top: 62, grip: 1.15, lock: 0.58 },
+    { k: 'van', w: 2, l: 4.9, h: 2.1, mass: 2100, engine: 9500, top: 40, grip: 0.9, lock: 0.55 }
+  ];
   function car(C, R, x, z, yaw) {
     const t = R.int(0, CAR_TYPES.length - 1), T = CAR_TYPES[t];
-    C.cars.push({ x, z, yaw, t, c: R.int(0, CAR_COLORS.length - 1) });
+    C.cars.push({ x, z, yaw, t, c: R.int(0, CAR_COLORS.length - 1), box: C.boxes.length });
     const along = Math.abs(Math.sin(yaw)) > 0.5, hw = (along ? T.l : T.w) / 2, hd = (along ? T.w : T.l) / 2;
     addBox(C, x - hw, z - hd, x + hw, z + hd, 0, T.h, 'car');
   }
@@ -288,6 +295,29 @@
     }
   }
 
+  /* ---------- who lives and works where ---------- */
+  const SHOP_NAMES = ['Market', 'Books', 'Hardware', 'Bakery', 'Florist', 'Deli', 'Pharmacy', 'Records', 'Barber', 'Laundromat', 'Coffee', 'Tailor', 'Pizza', 'Grocers', 'Shoes', 'Electronics', 'Bodega', 'Noodles', 'Thrift', 'Bagels'];
+  const OWNERS = ['Joe\'s', 'Rosa\'s', 'Lucky', 'Corner', 'Sunny', 'Golden', 'Blue Door', 'Uptown', 'Kim\'s', 'Patel', 'Marco\'s', 'Little', 'Big Apple', 'Harbor', 'Main Street', 'Nico\'s'];
+  const JOBS = { Market: 'cashier', Books: 'bookseller', Hardware: 'clerk', Bakery: 'baker', Florist: 'florist', Deli: 'deli clerk', Pharmacy: 'pharmacist', Records: 'clerk', Barber: 'barber', Laundromat: 'attendant', Coffee: 'barista', Tailor: 'tailor', Pizza: 'pizza cook', Grocers: 'grocer', Shoes: 'shop assistant', Electronics: 'technician', Bodega: 'cashier', Noodles: 'cook', Thrift: 'shop assistant', Bagels: 'baker' };
+  const OFFICE_JOBS = ['accountant', 'designer', 'programmer', 'lawyer', 'receptionist', 'manager', 'analyst', 'clerk', 'editor', 'architect'];
+  const TOWERS = ['Sterling Tower', 'Meridian Building', 'Harbor Plaza', 'Atlas House', 'Crown Center'];
+  function places(C, R) {
+    const SN = ['Harbor St', 'Elm St', 'Oak St', 'Maple St', 'Cedar St', 'Bay St'], AV = ['1st Ave', '2nd Ave', '3rd Ave', '4th Ave', '5th Ave', '6th Ave'];
+    let tw = 0;
+    for (const b of C.buildings) {
+      // the door: the middle of the front, and the pavement spot just outside it
+      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, f = b.front, o = 0.9;
+      b.door = f === 'n' ? [cx, b.z0 - o] : f === 's' ? [cx, b.z1 + o] : f === 'w' ? [b.x0 - o, cz] : [b.x1 + o, cz];
+      const street = f === 'n' || f === 's' ? SN[Math.round((b.door[1] - streetC(0)) / PITCH)] : AV[Math.round((b.door[0] - streetC(0)) / PITCH)];
+      b.homes = b.kind === 'walkup' ? Math.max(0, b.floors - (b.shop ? 1 : 0)) * 3 : 0;
+      b.jobs = 0;
+      if (b.kind === 'tower') { b.name = TOWERS[tw++ % TOWERS.length]; b.jobs = b.floors * 6; b.work = 'office'; }
+      else if (b.kind === 'diner') { b.name = R.pick(['Starlite Diner', 'Big Bun Burgers', 'The Patty Wagon']); b.jobs = 8; b.work = 'diner'; }
+      else if (b.shop === 1 && b.kind !== 'booth') { const t = R.pick(SHOP_NAMES); b.name = R.chance(0.5) || / Ave$/.test(street) ? `${R.pick(OWNERS)} ${t}` : `${street.replace(/ St$/, '')} ${t}`; b.jobs = b.kind === 'shop' ? R.int(3, 6) : R.int(2, 3); b.work = t; }
+      b.street = street;
+    }
+  }
+
   /* ---------- ground and walls ---------- */
   function inBlock(x, z) {
     const u = x + HALF - ROAD, v = z + HALF - ROAD;
@@ -307,16 +337,17 @@
       }
     };
     const W = {
+      near, boxes: C.boxes,
       // highest walkable surface under (x, z) that is no higher than maxY
       ground(x, z, maxY) {
         let g = inBlock(x, z) ? CURB : 0;
         if (maxY == null) maxY = 1e9;
-        near(x, z, 0, b => { if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.y1 <= maxY && b.y1 > g) g = b.y1; });
+        near(x, z, 0, b => { if (b.off) return; if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.y1 <= maxY && b.y1 > g) g = b.y1; });
         return g;
       },
       collide(s, r, h, stepUp) {
         near(s.x, s.z, r, b => {
-          if (b.y1 <= s.y + stepUp || s.y + h <= b.y0) return; // low enough to step onto, or overhead
+          if (b.off || b.y1 <= s.y + stepUp || s.y + h <= b.y0) return; // removed, low enough to step onto, or overhead
           const cx = Math.max(b.x0, Math.min(s.x, b.x1)), cz = Math.max(b.z0, Math.min(s.z, b.z1));
           let dx = s.x - cx, dz = s.z - cz; const d2 = dx * dx + dz * dz;
           if (d2 >= r * r) return;
@@ -365,6 +396,39 @@
     return W;
   }
 
+  /* ---------- time ---------- */
+  // one game hour lasts two real minutes; the clock is in hours (0..24)
+  const CLOCK = { secPerHour: 120, start: 8.5 };
+
+  // every junction runs the same signal plan: traffic along x, then traffic along z
+  const LIGHTS = { green: 17, yellow: 3, red: 2 };
+  const LIGHT_CYCLE = 2 * (LIGHTS.green + LIGHTS.yellow + LIGHTS.red);
+  // state for traffic moving along an axis ('x' or 'z'): 'g', 'y' or 'r'
+  function light(t, axis) {
+    const half = LIGHTS.green + LIGHTS.yellow + LIGHTS.red;
+    let u = ((t % LIGHT_CYCLE) + LIGHT_CYCLE) % LIGHT_CYCLE;
+    if (axis === 'z') u = (u + half) % LIGHT_CYCLE;
+    if (u < LIGHTS.green) return 'g';
+    if (u < LIGHTS.green + LIGHTS.yellow) return 'y';
+    return 'r';
+  }
+
+  /* ---------- streets for traffic ---------- */
+  // directions: 0 east (+x), 1 south (+z), 2 west (-x), 3 north (-z); traffic keeps right
+  const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  const LANE = 1.75; // driving lane centre from the street centre line
+  // lane centre line for direction d through junction (i, j): a point on it and its heading
+  function laneAt(i, j, d, s) {
+    const [dx, dz] = DIRS[d], cx = streetC(i), cz = streetC(j);
+    // right of heading (dx, dz) is (-dz, dx)
+    return [cx + dx * s - dz * LANE, cz + dz * s + dx * LANE];
+  }
+  function junctionOK(i, j) { return i >= 0 && j >= 0 && i <= NB && j <= NB; }
+
+  /* ---------- pavements for walkers ---------- */
+  // corner points of a block's pavement loop at inset q from the kerb: 0 NW, 1 NE, 2 SE, 3 SW
+  function corner(b, k, q) { return [k === 0 || k === 3 ? b.x0 + q : b.x1 - q, k < 2 ? b.z0 + q : b.z1 - q]; }
+
   function spawn(C, R) {
     // on the pavement along the north side of the middle block, spread a little
     const m = Math.floor(NB / 2), x0 = blockX0(m), z0 = blockX0(m);
@@ -403,7 +467,8 @@
 
   return {
     PROTOCOL, ROAD, WALK, BLOCK, PITCH, NB, SIZE, HALF, CURB, GF, FH, streetC, blockX0,
-    STYLES, AWNINGS, CAR_COLORS, CAR_TYPES, PROP_BOX, LOOK,
+    STYLES, AWNINGS, CAR_COLORS, CAR_TYPES, PROP_BOX, LOOK, CLOCK, LIGHTS, LIGHT_CYCLE, DIRS, LANE, JOBS, OFFICE_JOBS,
+    light, laneAt, junctionOK, corner,
     rng, gen, world, inBlock, spawn, cleanLook, randomLook, cleanName
   };
 });

@@ -6,10 +6,21 @@ const Cam = {
   yaw: Math.PI, pitch: 0.32, dist: 6, want: 6, min: 2.2, max: 60, sens: 0.0024, invert: false,
   target: new V3(), pos: new V3(), _w: null,
   init(world) { this._w = world; },
+  idle: 9,
   input(dx, dy, wheel) {
+    if (dx || dy) this.idle = 0;
     this.yaw -= dx * this.sens;
     this.pitch = clamp(this.pitch + dy * this.sens * (this.invert ? -1 : 1), -0.35, 1.45);
     if (wheel) this.want = clamp(this.want * (wheel > 0 ? 1.15 : 1 / 1.15), this.min, this.max);
+  },
+  // in a car: swing round behind it when the mouse has been left alone and the car is moving
+  chase(dt, yaw, speed) {
+    this.idle += dt;
+    if (this.idle < 1.2 || Math.abs(speed) < 2) return;
+    const want = speed < 0 ? yaw + Math.PI : yaw;
+    let d = want - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.yaw += d * Math.min(1, dt * 2.2);
+    this.pitch += (0.26 - this.pitch) * Math.min(1, dt * 1.5);
   },
   // forward and right along the ground, for movement keys
   fwd() { return [Math.sin(this.yaw), Math.cos(this.yaw)]; },

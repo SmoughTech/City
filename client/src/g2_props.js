@@ -11,17 +11,30 @@ function propMesh(mb, gl, wire, p) {
       mb.prism(0, 0.4, 0, 0.09, 0.07, 4.8, 6, 0x6c7078);
       mb.box(0, 5.05, 0.65, 0.08, 0.08, 1.3, 0x6c7078);
       mb.box(0, 4.88, 1.3, 0.34, 0.2, 0.6, 0x4a4e56);
-      mb.box(0, 4.86, 1.3, 0.26, 0.03, 0.48, 0xfff3c4, 'tnsew');
+      mb.box(0, 4.86, 1.3, 0.26, 0.03, 0.48, 0x8a8a84, 'tnsew');
+      const G = CityView.glow;
+      if (G) {
+        G.lamp.reset(); G.lamp.push().at(p.x, y, p.z, p.yaw); G.lamp.box(0, 4.855, 1.3, 0.26, 0.03, 0.48, 0xfff3c4, 'tnsew'); G.lamp.pop();
+        // a pool of light on the ground under the lamp
+        G.pool.reset(); G.pool.push().at(p.x, y, p.z, p.yaw);
+        const r = 4.2, n = 10;
+        for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2; G.pool.tri([0, 0.03, 1.3], [Math.sin(a1) * r, 0.03, 1.3 + Math.cos(a1) * r], [Math.sin(a0) * r, 0.03, 1.3 + Math.cos(a0) * r], 0xffe2a0); }
+        G.pool.pop();
+      }
       break;
     }
     case 'light': {
       mb.prism(0, 0, 0, 0.09, 0.08, 3.6, 6, 0x3d4047);
-      for (const a of [Math.PI / 4, -Math.PI / 4]) {
+      // one head faces traffic along x, one along z; their lit lamps are separate meshes switched by the signal plan
+      for (const [axis, a] of [['x', Math.atan2(p.fx || 1, 0)], ['z', Math.atan2(0, p.fz || 1)]]) {
         mb.push().at(0, 0, 0, a);
         mb.box(0, 2.55, 0.18, 0.34, 0.95, 0.24, 0x2b2d31);
-        mb.box(0, 3.25, 0.31, 0.2, 0.18, 0.04, 0xe74c3c); mb.box(0, 2.98, 0.31, 0.2, 0.18, 0.04, 0x8a7a2a); mb.box(0, 2.7, 0.31, 0.2, 0.18, 0.04, 0x1f5f3a);
+        mb.box(0, 3.25, 0.31, 0.2, 0.18, 0.04, 0x5a2a26); mb.box(0, 2.98, 0.31, 0.2, 0.18, 0.04, 0x5a4e22); mb.box(0, 2.7, 0.31, 0.2, 0.18, 0.04, 0x1f3f2a);
         mb.box(0, 3.45, 0.24, 0.36, 0.05, 0.3, 0x2b2d31);
         mb.pop();
+        const G = CityView.glow; if (G) for (const [k, y, col] of [['r', 3.25, 0xff4a3a], ['y', 2.98, 0xffc83a], ['g', 2.7, 0x3aff7a]]) {
+          const g = G.tl[axis][k]; g.reset(); g.push().at(p.x, y + CITY.CURB, p.z, a); g.box(0, -0.0, 0.335, 0.19, 0.17, 0.01, col, 'btnew'); g.pop();
+        }
       }
       mb.box(0.18, 1.9, 0, 0.12, 0.35, 0.32, 0x2b2d31); // push button box
       break;
@@ -96,12 +109,12 @@ function propMesh(mb, gl, wire, p) {
 }
 
 // a chunky toy car: body, glass cabin with a painted roof, wheels, lights, bumpers
-function carMesh(mb, gl, x, y, z, yaw, t, col) {
+function carMesh(mb, gl, x, y, z, yaw, t, col, noWheels) {
   const T = CITY.CAR_TYPES[t], w = T.w, l = T.l;
   mb.reset(); gl.reset();
   mb.push().at(x, y, z, yaw); gl.push().at(x, y, z, yaw);
   const tire = 0x23242a, rim = 0xb5b8bd, wb = l / 2 - 0.78;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+  if (!noWheels) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     mb.push().at(sx * (w / 2 - 0.2), 0.34, sz * wb, 0, 0, sx > 0 ? -Math.PI / 2 : Math.PI / 2); // local +y points out of the car
     mb.prism(0, -0.12, 0, 0.34, 0.34, 0.24, 8, tire);
     mb.prism(0, 0.12, 0, 0.2, 0.2, 0.012, 8, rim);

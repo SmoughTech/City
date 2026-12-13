@@ -7,6 +7,7 @@ A multiplayer life sim in a low-poly downtown: make a citizen, walk the streets 
 ```
 core/                         the engine: kept free of anything City-specific, so other games can reuse it
   shared/move.js              on-foot movement, run by the server and by the client for prediction
+  shared/vehicle.js           car physics (tyre slip model, box collisions), also shared for prediction
   server/hub.js               WebSocket server, fixed 30 Hz tick, snapshots, protocol check
   server/store.js             JSON world save with a safe write
   client/k1_gfx.js            renderer, colour handling (linear light, filmic tone), sun and shadows
@@ -16,16 +17,22 @@ core/                         the engine: kept free of anything City-specific, s
   client/k5_camera.js         third-person camera with wall avoidance
   client/k6_net.js            network client: prediction, reconciliation, interpolation
 shared/city.js                the game's shared rules: protocol number, city layout from a seed, ground and walls, look options
-server/server.js              the game server (plugs into core/server/hub.js)
+server/server.js              the game server (plugs into core/server/hub.js): players, clock, what each player is sent
+server/life.js                citizens: homes, jobs, schedules, pavement routes and crossings
+server/traffic.js             traffic: lanes, junctions, signals, following distance
+server/vehicles.js            parked / driven / loose cars, getting in and out, crashes, people in the way
+server/combat.js              punches, knockdowns, citizens fleeing or fighting back
 client/head.html              page styles and screens
 client/src/g1_city.js         streets and buildings
 client/src/g2_props.js        street furniture and cars
 client/src/g3_ui.js           character creator, HUD, chat, pause menu
-client/src/g4_main.js         start-up and the frame loop
+client/src/g4_main.js         start-up, input and the frame loop
+client/src/g5_world.js        day and night, citizens and cars on screen
 game/index.html               built client (run `bash client/build.sh`; don't edit by hand)
 launcher/index.html           launcher screen; LOCAL_NOTES holds the patch notes
 main.js, preload.js           desktop shell: launcher, game window, auto-updates
 tools/test/smoke.js           two headless players join a local server, walk, chat; the save is checked
+tools/test/life.js            one player: crowds and traffic arrive, drive a parked car, punch someone, pull a driver out
 ```
 
 Engine or game? If another game could use it unchanged, it goes in `core/`. Anything that knows about streets, buildings, jobs or money goes in the game files.

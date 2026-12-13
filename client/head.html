@@ -52,6 +52,18 @@ button{font:inherit;cursor:pointer}
 #log div.sys{font-style:italic;opacity:.85}
 #log div b{color:#8fe3f0}
 #chatIn{width:100%;pointer-events:auto;font:14px system-ui;padding:8px 12px;border-radius:10px;border:0;outline:none;background:rgba(255,255,255,.92)}
+#where .clk{display:block;font-size:13px;font-weight:700;letter-spacing:.06em;margin-top:2px;opacity:.95}
+#prompt{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:rgba(20,30,42,.6);color:#fff;padding:7px 14px;border-radius:999px;font-size:14px}
+#prompt b{display:inline-block;padding:0 7px;margin-right:6px;border-radius:5px;background:#fff;color:#1d2733}
+#npc{position:absolute;left:50%;top:22%;transform:translateX(-50%);background:rgba(255,255,255,.9);color:#1d2733;padding:7px 14px;border-radius:12px;font-size:13px;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.15)}
+#npc b{font-size:14px}
+#hpw{position:absolute;left:18px;top:96px;width:200px}
+#hpw .bar{height:8px;border-radius:5px;background:rgba(20,30,42,.45);overflow:hidden}
+#hpw .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#e0533c,#f08a5d);transition:width .2s}
+#hpw span{display:block;font-size:11px;font-weight:700;letter-spacing:.1em;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5);margin-bottom:3px}
+#speedo{position:absolute;right:24px;bottom:120px;background:rgba(20,30,42,.55);color:#fff;padding:8px 16px;border-radius:12px;text-align:right}
+#speedo b{font-size:30px;font-variant-numeric:tabular-nums}
+#speedo small{display:block;font-size:11px;letter-spacing:.12em;opacity:.8}
 #clickHint{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:rgba(20,30,42,.6);color:#fff;padding:8px 16px;border-radius:999px;font-size:13px}
 /* menu */
 #menu{position:fixed;inset:0;background:rgba(15,25,35,.35);display:flex;align-items:center;justify-content:center;z-index:20}
@@ -91,9 +103,13 @@ button{font:inherit;cursor:pointer}
 </div>
 
 <div id="hud" class="hide">
-  <div id="where"><small>DOWNTOWN</small><span id="whereT">—</span></div>
+  <div id="where"><small>DOWNTOWN</small><span id="whereT">—</span><span class="clk" id="clk">08:30</span></div>
+  <div id="hpw" class="hide"><span id="hpT">HEALTH</span><div class="bar"><i id="hpF"></i></div></div>
+  <div id="prompt" class="hide"></div>
+  <div id="npc" class="hide"></div>
+  <div id="speedo" class="hide"><b id="spd">0</b><small>KM/H</small></div>
   <div id="net">—</div>
-  <div id="keys"><b>W A S D</b> move · <b>Shift</b> run · <b>C</b> walk<br><b>Space</b> jump · <b>Mouse</b> look · <b>Wheel</b> zoom<br><b>Enter</b> chat · <b>Esc</b> menu · <b>H</b> hide this</div>
+  <div id="keys"><b>W A S D</b> move · <b>Shift</b> run · <b>C</b> walk · <b>Space</b> jump<br><b>Click</b> punch · <b>F</b> get in / out of a car<br>Driving: <b>W</b> gas · <b>S</b> brake / reverse · <b>Space</b> handbrake<br><b>Mouse</b> look · <b>Wheel</b> zoom · <b>Enter</b> chat · <b>Esc</b> menu · <b>H</b> hide</div>
   <div id="chat"><div id="log"></div><input id="chatIn" class="hide" maxlength="200" placeholder="Say something… (Enter to send, Esc to cancel)"></div>
   <div id="clickHint" class="hide">Click to look around with the mouse</div>
 </div>
@@ -111,4 +127,5 @@ button{font:inherit;cursor:pointer}
 <script src="../node_modules/three/build/three.min.js"></script>
 <script src="../shared/city.js"></script>
 <script src="../core/shared/move.js"></script>
+<script src="../core/shared/vehicle.js"></script>
 <script>

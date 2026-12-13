@@ -2,7 +2,7 @@
 /* ================= CORE: input =================
    Keys held, keys just pressed, mouse movement (pointer lock while playing), wheel. Typing in a text box is never game input. */
 const Input = {
-  down: new Set(), hit: new Set(), dx: 0, dy: 0, wheel: 0, locked: false, drag: false, enabled: true, onKey: null,
+  down: new Set(), hit: new Set(), clicks: 0, dx: 0, dy: 0, wheel: 0, locked: false, drag: false, enabled: true, onKey: null,
   init(el) {
     const typing = e => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
     addEventListener('keydown', e => {
@@ -15,7 +15,7 @@ const Input = {
     });
     addEventListener('keyup', e => { this.down.delete(e.code); });
     addEventListener('blur', () => { this.down.clear(); this.drag = false; });
-    el.addEventListener('mousedown', e => { if (e.button === 2 || !this.lockable) this.drag = true; });
+    el.addEventListener('mousedown', e => { if (e.button === 0 && this.locked) this.clicks++; if (e.button === 2 || !this.lockable) this.drag = true; });
     addEventListener('mouseup', () => { this.drag = false; });
     el.addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('mousemove', e => { if (this.locked || this.drag) { this.dx += e.movementX || 0; this.dy += e.movementY || 0; } });
@@ -28,5 +28,5 @@ const Input = {
   unlock() { if (document.exitPointerLock && this.locked) document.exitPointerLock(); },
   held(...codes) { return codes.some(c => this.down.has(c)); },
   pressed(code) { return this.hit.has(code); },
-  endFrame() { this.hit.clear(); this.dx = 0; this.dy = 0; this.wheel = 0; }
+  endFrame() { this.hit.clear(); this.dx = 0; this.dy = 0; this.wheel = 0; this.clicks = 0; }
 };

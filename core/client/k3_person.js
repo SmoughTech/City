@@ -9,7 +9,8 @@ class Person {
     this.root = new THREE.Group();
     this.phase = Math.random() * 6; this.blend = { run: 0, air: 0, idle: 1 };
     this.yaw = 0; this.speed = 0; this.t = Math.random() * 10;
-    this.label = null;
+    this.label = null; this.lod = !!opts.lod; this.isFar = false;
+    this.pose = { guard: 0, down: 0, seat: 0, punch: 0, side: 0, flinch: 0 };
     this.setLook(look);
     if (opts.name) this.setName(opts.name);
   }
@@ -45,24 +46,42 @@ class Person {
       if (topK === 'hoodie') { mb.taper(0, 0.44, -0.08 * w, 0.3, 0.12, 0.26, 0.1, 0.1, shade(top, 0.85)); mb.box(0, 0.08, 0.112 * w, 0.2, 0.12, 0.02, shade(top, 0.85)); }
       if (topK === 'button shirt') { mb.box(0, 0.05, 0.112 * w, 0.015, 0.42, 0.012, shade(top, 0.7)); mb.taper(0, 0.46, 0.02, 0.2, 0.16, 0.16, 0.14, 0.05, shade(top, 1.15)); }
       if (topK === 'tank top') mb.taper(0, 0.42, 0, sh * 2 - 0.1, 0.18 * w, sh * 1.6, 0.16 * w, 0.08, skin);
+      // neck and head ride on the chest (one mesh: fewer draw calls with a crowd on screen)
+      mb.prism(0, 0.5, 0, 0.065, 0.06, 0.08, 6, skin);
+      mb.push().at(0, 0.56, 0).scale(1.14, 1.14, 1.14); this.headMesh(mb, skin, hairC, hairK, fem); mb.pop();
     }, 0, 0.1, 0);
-    j.neck = this.part(j.chest, mb => mb.prism(0, 0, 0, 0.065, 0.06, 0.08, 6, skin), 0, 0.5, 0);
-    j.head = this.part(j.neck, mb => this.headMesh(mb, skin, hairC, hairK, fem), 0, 0.06, 0); j.head.scale.setScalar(1.14);
     const arm = side => {
       const s = this.part(j.chest, mb => { mb.ico(0, -0.02, 0, 0.09 * w, sleeve ? top : skin); mb.prism(0, -0.27, 0, 0.066 * w, 0.08 * w, 0.27, 6, sleeve ? top : skin); }, side * (sh + 0.03), 0.44, 0);
-      const e = this.part(s, mb => { mb.prism(0, -0.25, 0, 0.054, 0.064 * w, 0.25, 6, sleeve === 2 ? top : skin); if (sleeve === 2) mb.prism(0, -0.26, 0, 0.058, 0.058, 0.04, 6, shade(top, 0.85)); }, 0, -0.27, 0);
-      const h = this.part(e, mb => { mb.box(0, -0.11, 0.005, 0.085, 0.11, 0.06, skin); mb.box(side * -0.04, -0.08, 0.025, 0.03, 0.06, 0.035, skin); }, 0, -0.25, 0);
-      return [s, e, h];
+      const e = this.part(s, mb => {
+        mb.prism(0, -0.25, 0, 0.054, 0.064 * w, 0.25, 6, sleeve === 2 ? top : skin); if (sleeve === 2) mb.prism(0, -0.26, 0, 0.058, 0.058, 0.04, 6, shade(top, 0.85));
+        mb.box(0, -0.36, 0.005, 0.085, 0.11, 0.06, skin); mb.box(side * -0.04, -0.33, 0.025, 0.03, 0.06, 0.035, skin); // hand
+      }, 0, -0.27, 0);
+      return [s, e];
     };
-    [j.shL, j.elL, j.haL] = arm(-1); [j.shR, j.elR, j.haR] = arm(1);
+    [j.shL, j.elL] = arm(-1); [j.shR, j.elR] = arm(1);
     const leg = side => {
       const hp = this.part(j.hips, mb => mb.prism(0, -0.43, 0, 0.082 * w, 0.106 * w, 0.43, 6, legSkin === 2 ? skin : bot), side * hip * 0.68, 0, 0);
-      const kn = this.part(hp, mb => { mb.prism(0, -0.42, 0, 0.064, 0.082 * w, 0.43, 6, legSkin ? skin : bot); if (botK === 'joggers') mb.prism(0, -0.41, 0, 0.07, 0.07, 0.05, 6, shade(bot, 0.8)); }, 0, -0.43, 0);
-      const ft = this.part(kn, mb => { mb.taper(0, -0.07, 0.045, 0.135, 0.28, 0.12, 0.22, 0.09, shoe, 0.0); mb.box(0, -0.075, 0.05, 0.14, 0.024, 0.29, shade(shoe, shoe === 0xf2f2f2 ? 0.75 : 1.6)); }, 0, -0.42, 0);
-      return [hp, kn, ft];
+      const kn = this.part(hp, mb => {
+        mb.prism(0, -0.42, 0, 0.064, 0.082 * w, 0.43, 6, legSkin ? skin : bot); if (botK === 'joggers') mb.prism(0, -0.41, 0, 0.07, 0.07, 0.05, 6, shade(bot, 0.8));
+        mb.taper(0, -0.49, 0.045, 0.135, 0.28, 0.12, 0.22, 0.09, shoe, 0.0); mb.box(0, -0.495, 0.05, 0.14, 0.024, 0.29, shade(shoe, shoe === 0xf2f2f2 ? 0.75 : 1.6)); // shoe
+      }, 0, -0.43, 0);
+      return [hp, kn];
     };
-    [j.hipL, j.knL, j.ftL] = leg(-1); [j.hipR, j.knR, j.ftR] = leg(1);
+    [j.hipL, j.knL] = leg(-1); [j.hipR, j.knR] = leg(1);
     if (this.label) this.root.add(this.label);
+    // a one-piece stand-in for people far away
+    if (this.far) { this.far.geometry.dispose(); this.root.remove(this.far); }
+    if (this.lod) {
+      const mb = new MB(), H = 0.925;
+      mb.scale(l.height, l.height, l.height);
+      for (const sd of [-1, 1]) { mb.box(sd * hip * 0.68, 0.04, 0.02, 0.15 * w, H - 0.04, 0.17 * w, legSkin ? skin : bot); mb.box(sd * hip * 0.68, 0, 0.06, 0.14, 0.09, 0.27, shoe); }
+      mb.taper(0, H - 0.1, 0, hip * 2 + 0.07, 0.24 * w, sh * 2 + 0.08, 0.26 * w, 0.7, top);
+      for (const sd of [-1, 1]) mb.box(sd * (sh + 0.06), H + 0.05, 0, 0.12 * w, 0.52, 0.13 * w, sleeve === 2 ? top : skin);
+      mb.box(0, H + 0.62, 0.01, 0.24, 0.29, 0.26, skin);
+      if (hairK !== 'bald') mb.box(0, H + 0.82, -0.01, 0.27, hairK === 'afro' ? 0.22 : 0.12, 0.29, hairC);
+      const m = this.far = new THREE.Mesh(mb.geometry(), PERSON_MAT); m.visible = false; this.root.add(m);
+    }
+    this.body.visible = !this.isFar; if (this.far) this.far.visible = !!this.isFar;
   }
   headMesh(mb, skin, hair, k, fem) {
     mb.taper(0, 0, 0.01, 0.2, 0.22, 0.21, 0.23, 0.25, skin);                 // head block
@@ -98,19 +117,27 @@ class Person {
     sp.scale.set(1.1, 0.275, 1); sp.position.y = 2.15 * this.look.height; sp.renderOrder = 5;
     this.root.add(sp);
   }
-  // st: {x, y, z, yaw, vx, vy, vz, g}; called every frame
+  // far away: one cheap mesh and no animation
+  setFar(f) { if (!this.lod || f === this.isFar) return; this.isFar = f; this.body.visible = !f; this.far.visible = f; }
+  punch(side) { this.pose.punch = 1; this.pose.side = side; }
+  flinch() { this.pose.flinch = 1; }
+  // st: {x, y, z, yaw, vx, vz, g, guard, down, seat}; called every frame
   update(dt, st) {
     this.t += dt;
     this.root.position.set(st.x, st.y, st.z);
     let d = st.yaw - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-    this.yaw += d * Math.min(1, dt * 14);
+    this.yaw += d * Math.min(1, dt * (st.seat ? 30 : 14));
     this.root.rotation.y = this.yaw;
-    const sp = Math.hypot(st.vx || 0, st.vz || 0);
+    if (this.isFar) { this.far.rotation.x = st.down ? -1.5 : 0; this.far.position.y = st.down ? 0.15 : 0; return; }
+    const sp = st.seat ? 0 : Math.hypot(st.vx || 0, st.vz || 0);
     this.speed += (sp - this.speed) * Math.min(1, dt * 10);
-    const v = this.speed, air = st.g ? 0 : 1;
-    const B = this.blend;
+    const v = this.speed, air = st.g || st.seat || st.down ? 0 : 1;
+    const B = this.blend, P = this.pose;
     B.air += (air - B.air) * Math.min(1, dt * (air ? 10 : 14));
     const run = clamp((v - 2.2) / 3.5, 0, 1); B.run += (run - B.run) * Math.min(1, dt * 6);
+    const ease = (k, want, rate) => { P[k] += (want - P[k]) * Math.min(1, dt * rate); };
+    ease('guard', st.guard ? 1 : 0, 10); ease('down', st.down ? 1 : 0, st.down ? 9 : 3); ease('seat', st.seat ? 1 : 0, 20);
+    P.punch = Math.max(0, P.punch - dt / 0.3); P.flinch = Math.max(0, P.flinch - dt / 0.35);
     const move = clamp(v / 1.2, 0, 1);
     // one stride (two steps) covers more ground the faster you go
     const stride = lerp(1.35, 2.6, B.run);
@@ -122,18 +149,35 @@ class Person {
     j.hipR.rotation.x = (s * A) * ground + B.air * -0.15;
     j.knL.rotation.x = (Math.max(0, c) * A * 1.6 + 0.05) * ground + B.air * 1.1;
     j.knR.rotation.x = (Math.max(0, -c) * A * 1.6 + 0.05) * ground + B.air * 0.5;
-    j.ftL.rotation.x = -j.knL.rotation.x * 0.3; j.ftR.rotation.x = -j.knR.rotation.x * 0.3;
     // arms swing against the legs; elbows bend more when running
     const breathe = Math.sin(this.t * 1.7) * 0.02 * (1 - move);
-    j.shL.rotation.x = (s * A * 0.9) * ground - B.air * 0.5; j.shR.rotation.x = (-s * A * 0.9) * ground - B.air * 0.5;
-    j.shL.rotation.z = -0.06 - B.air * 0.5 - breathe; j.shR.rotation.z = 0.06 + B.air * 0.5 + breathe;
-    j.elL.rotation.x = -(0.15 + B.run * 1.25 + move * 0.15) - B.air * 0.4; j.elR.rotation.x = j.elL.rotation.x;
-    // body: bob with each step, lean into a run, twist a little
-    j.hips.position.y = 0.925 + Math.abs(c) * 0.045 * move * ground - 0.02 * B.run - B.air * 0.05;
-    j.chest.rotation.x = 0.08 * B.run + 0.04 * move + B.air * 0.1;
-    j.chest.rotation.y = s * 0.12 * A;
+    let lx = (s * A * 0.9) * ground - B.air * 0.5, rx = (-s * A * 0.9) * ground - B.air * 0.5;
+    let lz = -0.06 - B.air * 0.5 - breathe, rz = 0.06 + B.air * 0.5 + breathe;
+    let le = -(0.15 + B.run * 1.25 + move * 0.15) - B.air * 0.4, re = le;
+    // fists up: guard, then the punching arm shoots out and back
+    const g = P.guard;
+    if (g > 0.01) { lx = lerp(lx, -0.95, g); rx = lerp(rx, -0.8, g); lz = lerp(lz, 0.35, g); rz = lerp(rz, -0.35, g); le = lerp(le, -2.05, g); re = lerp(re, -2.15, g); }
+    if (P.punch > 0) {
+      const k = Math.sin(Math.PI * (1 - P.punch));
+      if (P.side) { rx = lerp(rx, -1.6, k); rz = lerp(rz, -0.12, k); re = lerp(re, -0.1, k); } else { lx = lerp(lx, -1.6, k); lz = lerp(lz, 0.12, k); le = lerp(le, -0.1, k); }
+    }
+    // sitting at the wheel: thighs forward, shins down, hands on the wheel
+    const st8 = P.seat;
+    if (st8 > 0.01) {
+      j.hipL.rotation.x = lerp(j.hipL.rotation.x, -1.45, st8); j.hipR.rotation.x = lerp(j.hipR.rotation.x, -1.45, st8);
+      j.knL.rotation.x = lerp(j.knL.rotation.x, 1.35, st8); j.knR.rotation.x = lerp(j.knR.rotation.x, 1.35, st8);
+      lx = lerp(lx, -1.05, st8); rx = lerp(rx, -1.05, st8); lz = lerp(lz, 0.12, st8); rz = lerp(rz, -0.12, st8); le = lerp(le, -0.55, st8); re = lerp(re, -0.55, st8);
+    }
+    j.shL.rotation.x = lx; j.shR.rotation.x = rx; j.shL.rotation.z = lz; j.shR.rotation.z = rz; j.elL.rotation.x = le; j.elR.rotation.x = re;
+    // body: bob with each step, lean into a run, twist a little; flinch back when hit; twist into a punch
+    j.hips.position.y = 0.925 + (Math.abs(c) * 0.045 * move * ground - 0.02 * B.run - B.air * 0.05) * (1 - st8);
+    j.chest.rotation.x = 0.08 * B.run + 0.04 * move + B.air * 0.1 + g * 0.12 - P.flinch * 0.35;
+    j.chest.rotation.y = s * 0.12 * A + (P.punch > 0 ? (P.side ? 0.35 : -0.35) * Math.sin(Math.PI * (1 - P.punch)) : 0);
     j.hips.rotation.y = -s * 0.08 * A;
     j.chest.scale.y = 1 + breathe * 0.5;
-    j.head.rotation.x = -0.06 * B.run;
+    // knocked over: the whole body tips back onto the ground
+    const dn = P.down;
+    this.body.rotation.x = -1.5 * dn; this.body.position.y = 0.16 * dn;
+    if (dn > 0.01) { j.shL.rotation.z = lerp(j.shL.rotation.z, -1.2, dn); j.shR.rotation.z = lerp(j.shR.rotation.z, 1.2, dn); j.hipL.rotation.x = lerp(j.hipL.rotation.x, 0.1, dn); j.hipR.rotation.x = lerp(j.hipR.rotation.x, -0.2, dn); j.knL.rotation.x *= 1 - dn * 0.7; j.knR.rotation.x = lerp(j.knR.rotation.x, 0.6, dn); }
   }
 }

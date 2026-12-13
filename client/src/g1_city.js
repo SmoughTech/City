@@ -9,6 +9,12 @@ const PAL = {
   glass: 0x8fc4e4, glassDark: 0x3c5a78, metal: 0x7a7f87, darkMetal: 0x3a3d44, door: 0x6b3f26, vent: 0xd3d5d9
 };
 
+// lit surfaces ignore the scene's lights; their brightness follows the time of day (see Sky)
+const GLOW = {
+  lamp: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+  pool: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+  signal: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
+};
 const CityView = {
   group: null, city: null, world: null, seed: null,
   build(seed) {
@@ -21,25 +27,60 @@ const CityView = {
     const chunks = new Map();
     const chunk = (x, z) => {
       const i = clamp(Math.floor((x + CITY.HALF) / CITY.PITCH), 0, CITY.NB - 1), j = clamp(Math.floor((z + CITY.HALF) / CITY.PITCH), 0, CITY.NB - 1), k = j * CITY.NB + i;
-      let c = chunks.get(k); if (!c) chunks.set(k, c = { s: new MB(), g: new MB(), w: new MB(), flat: new MB() });
+      let c = chunks.get(k); if (!c) chunks.set(k, c = { s: new MB(), g: new MB(), w: new MB(), flat: new MB(), ps: new MB(), pg: new MB() });
       return c;
     };
+    const tl = () => ({ r: new MB(), y: new MB(), g: new MB() });
+    this.glow = { lamp: new MB(), pool: new MB(), tl: { x: tl(), z: tl() } };
+    this.parked = [];
     this.ground(G);
     for (const b of C.blocks) blockGround(chunk(b.x0 + 1, b.z0 + 1).flat, b);
     for (const a of C.areas) areaGround(chunk((a.x0 + a.x1) / 2, (a.z0 + a.z1) / 2).flat, a);
     const roads = new MB(); roadMarks(roads); G.add(roads.mesh(MAT.solid, false));
     for (const b of C.buildings) { const c = chunk((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2); buildingMesh(c.s, c.g, b); }
     for (const p of C.props) { const c = chunk(p.x, p.z); propMesh(c.s, c.g, c.w, p); }
-    for (const v of C.cars) { const c = chunk(v.x, v.z); carMesh(c.s, c.g, v.x, CITY.inBlock(v.x, v.z) ? CITY.CURB : 0, v.z, v.yaw, v.t, CITY.CAR_COLORS[v.c]); }
+    // parked cars get meshes of their own, and each remembers its stretch of them, so one can vanish when it drives off
+    C.cars.forEach((v, i) => {
+      const c = chunk(v.x, v.z), s0 = c.ps.p.length, g0 = c.pg.p.length;
+      carMesh(c.ps, c.pg, v.x, CITY.inBlock(v.x, v.z) ? CITY.CURB : 0, v.z, v.yaw, v.t, CITY.CAR_COLORS[v.c]);
+      this.parked[i] = { c, s: [s0, c.ps.p.length], g: [g0, c.pg.p.length], x: v.x, z: v.z };
+    });
     let tris = 0;
     for (const c of chunks.values()) {
       if (c.flat.count) { const m = c.flat.mesh(MAT.solid, false); G.add(m); tris += c.flat.count; }
       if (c.s.count) { G.add(c.s.mesh(MAT.solid, true)); tris += c.s.count; }
       if (c.g.count) { G.add(c.g.mesh(MAT.glass, false)); tris += c.g.count; }
       if (c.w.count) { const m = c.w.mesh(MAT.wire, false); m.renderOrder = 2; G.add(m); tris += c.w.count; }
+      if (c.ps.count) { c.psMesh = c.ps.mesh(MAT.solid, true); G.add(c.psMesh); tris += c.ps.count; }
+      if (c.pg.count) { c.pgMesh = c.pg.mesh(MAT.glass, false); G.add(c.pgMesh); tris += c.pg.count; }
     }
+    // things that light up: street lamps and their pools of light at night, and the traffic signals
+    const gl = this.glow;
+    this.lampMesh = gl.lamp.mesh(GLOW.lamp, false); G.add(this.lampMesh);
+    this.poolMesh = gl.pool.mesh(GLOW.pool, false); this.poolMesh.receiveShadow = false; this.poolMesh.renderOrder = 3; G.add(this.poolMesh);
+    this.tlMesh = {};
+    for (const a of ['x', 'z']) for (const k of ['r', 'y', 'g']) { const m = gl.tl[a][k].mesh(GLOW.signal, false); m.visible = false; G.add(m); this.tlMesh[a + k] = m; }
+    for (const i of this.hiddenParked || []) this.hideParked(i);
     this.tris = tris;
     GFX.scene.add(G);
+  },
+  // a parked car someone drove off: squash its triangles out of sight and stop it blocking
+  hiddenParked: [],
+  hideParked(i) {
+    if (!this.hiddenParked.includes(i)) this.hiddenParked.push(i);
+    const P = this.parked && this.parked[i]; if (!P) return;
+    const C = this.city.cars[i]; if (C) this.city.boxes[C.box].off = true;
+    for (const [m, r] of [[P.c.psMesh, P.s], [P.c.pgMesh, P.g]]) {
+      if (!m) continue;
+      const a = m.geometry.attributes.position, arr = a.array;
+      for (let k = r[0]; k < r[1]; k += 3) { arr[k] = P.x; arr[k + 1] = -20; arr[k + 2] = P.z; }
+      a.needsUpdate = true;
+    }
+  },
+  // the signals: which lamps are lit, from the shared plan and the server's clock
+  signals(t) {
+    if (!this.tlMesh) return;
+    for (const a of ['x', 'z']) { const s = CITY.light(t, a); for (const k of ['r', 'y', 'g']) this.tlMesh[a + k].visible = s === k; }
   },
   ground(G) {
     const H = CITY.HALF;

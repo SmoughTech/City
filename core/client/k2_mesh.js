@@ -114,6 +114,6 @@ class MB {
 // shared materials: solid painted surfaces, glass, see-through mesh (fences)
 const MAT = {
   solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0 }),
-  glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0.25 }),
+  glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, metalness: 0.25, emissive: 0x000000 }),
   wire: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.2, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide })
 };

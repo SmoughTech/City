@@ -1,7 +1,7 @@
 {
   "name": "city",
   "productName": "City",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A multiplayer city life sim.",
   "author": "SmoughTech",
   "license": "UNLICENSED",
@@ -38,7 +38,7 @@
       "game/**/*",
       "shared/**/*",
       "core/**/*",
-      "server/server.js",
+      "server/*.js",
       "package.json"
     ],
     "publish": [

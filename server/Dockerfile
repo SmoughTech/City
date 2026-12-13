@@ -8,7 +8,7 @@ RUN cd server && npm install --omit=dev
 COPY package.json ./package.json
 COPY core/ ./core/
 COPY shared/ ./shared/
-COPY server/server.js ./server/server.js
+COPY server/*.js ./server/
 ENV PORT=7778 SAVE=/data/world.json SERVER_NAME="City server"
 VOLUME /data
 EXPOSE 7778

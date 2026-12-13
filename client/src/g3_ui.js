@@ -101,8 +101,46 @@ const UI = {
     setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 1000); }, 12000);
   },
   esc: s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
-  hudTick(view) {
+  hudTick(view, car) {
+    const show = (id, on) => $(id).classList.toggle('hide', !on);
     $('whereT').textContent = whereAm(view.x, view.z);
+    const hd = ((Game.hour % 24) + 24) % 24, hh = Math.floor(hd), mm = Math.floor((hd - hh) * 60);
+    $('clk').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
     $('net').textContent = `${Net.others.size + 1} in the city · ${Net.rtt | 0} ms`;
+    // health, when it matters
+    const hp = Net.status[0], down = Net.status[1] & 2, fight = Game.t < Game.fightUntil;
+    show('hpw', hp < 100 || fight || down); $('hpF').style.width = hp + '%'; $('hpT').textContent = down ? 'KNOCKED DOWN' : fight ? 'FIGHTING' : 'HEALTH';
+    // speed at the wheel
+    show('speedo', !!car && Net.mode === 'drive'); if (car) $('spd').textContent = Math.round(Math.abs(car.sp || 0) * 3.6);
+    // what F would do
+    let prompt = '';
+    if (Net.veh) prompt = Net.mode === 'drive' && Math.abs(car ? car.sp : 0) > 7 ? '' : 'Get out';
+    else if (!down) { const c = this.nearCar(view); if (c) prompt = c; }
+    show('prompt', !!prompt); if (prompt) $('prompt').innerHTML = `<b>F</b>${prompt}`;
+    // the citizen in front of you
+    const n = Net.veh ? null : Crowd.nearest(view, Game.me ? Game.me.yaw : 0);
+    show('npc', !!n);
+    if (n) {
+      const i = n.info, st = n.st, job = i.job ? (i.place && !/^(retired|student|between jobs|driver)$/.test(i.job) ? `${i.job} at ${i.place}` : i.job) : '';
+      const doing = st.down ? 'knocked out' : st.guard ? 'wants a fight' : st.flee ? 'running away' : st.doing === 6 && Math.hypot(st.vx, st.vz) < 0.1 ? 'enjoying the park' : (DOING_TEXT[st.doing] || '');
+      $('npc').innerHTML = `<b>${this.esc(i.name)}</b><br>${this.esc(job)}${doing ? ' · ' + this.esc(doing) : ''}`;
+    }
+  },
+  // a car within reach of a door: a parked one, a loose one, traffic (with someone to pull out), or a friend's (as a passenger)
+  nearCar(v) {
+    const pad = 1.4;
+    for (const [id, o] of Net.cars) {
+      const st = o.st; if (!st || st.x == null) continue;
+      if (!CORE_CAR.inside(st, CITY.CAR_TYPES[o.info.t], v.x, v.z, pad)) continue;
+      if (st.driver === -1) return 'Pull the driver out';
+      if (st.driver > 0) return 'Get in as a passenger';
+      return 'Get in';
+    }
+    const C = CityView.city;
+    for (let i = 0; i < C.cars.length; i++) {
+      const pc = C.cars[i]; if (CityView.hiddenParked.includes(i) || Math.abs(pc.x - v.x) > 5 || Math.abs(pc.z - v.z) > 5) continue;
+      if (CORE_CAR.inside({ x: pc.x, z: pc.z, yaw: pc.yaw }, CITY.CAR_TYPES[pc.t], v.x, v.z, pad)) return 'Get in';
+    }
+    return '';
   }
 };
