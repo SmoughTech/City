@@ -1,0 +1,35 @@
+SRV: const d=srv._debug; let zz=0; for(let z=560;z<640;z+=4){ if(SH.boatFits(SH.BOATS.galleon,-380,z,0)){zz=z;break} } const g=d.spawnBoat('galleon',-380,zz,0,'Tester'); srv.g=g; me.hp=9999; srv.world.time=12; srv.world.seasonOff=1; srv.world.wxSeason=undefined; d.setWeather('clear',30); d.deckBoard(me,g,0,1.5,6.5); return 'galleon at z '+zz+' fv '+g.fv
+@@
+(__dress(), 'on deck top view')
+@@
+SRV: const st=[...srv.world.structs.values()].filter(s=>s.ship===srv.g.key); return 'fv '+srv.g.fv+' furn '+st.map(s=>s.type+'@'+s.lx+','+s.lz).join(' ')
+@@
+(__cam(16,9,14,2), 'outside')
+@@
+(__cam(-22,5,-6,4), 'outside side')
+@@
+SRV: me.deck.lx=0; me.deck.lz=2.6; return 'on stairs'
+@@
+(__cam(), 'stairs view')
+@@
+SRV: const r='stairs lvl '+me.deck.lvl+' y '+(me.y-SH.WL).toFixed(2); me.deck.lvl=1; me.deck.lx=0.8; me.deck.lz=-2; return r
+@@
+'below deck'
+@@
+SRV: const g=srv.g; g.fv=1; const beds=[...srv.world.structs.values()].filter(s=>s.ship===g.key&&s.type==='bed'); beds[0].lx=-1.35; beds[0].lz=-3.9; const ch=[...srv.world.structs.values()].find(s=>s.ship===g.key&&s.type==='chest'); ch.slots=[{id:'plank',n:5}]; ch.lx=-1.4; ch.lz=3.0; srv.ch=ch; srv.bed=beds[0]; return 'made it an old ship'
+@@
+'wait'
+@@
+SRV: const g=srv.g, hh=SH.hullHalf(SH.GALLEON.sideZ); const r='migrated fv '+g.fv+' bed '+srv.bed.lx+','+srv.bed.lz+' chest '+srv.ch.lx+','+srv.ch.lz+' slots '+JSON.stringify(srv.ch.slots); me.deck=null; const s=Math.sin(g.yaw), co=Math.cos(g.yaw), lx=hh+0.6, lz=SH.GALLEON.sideZ; me.x=g.x+lx*co+lz*s; me.z=g.z-lx*s+lz*co; me.y=SH.WL-1.2; me.swim=true; return r+' | swimming at ladder foot'
+@@
+'wait'
+@@
+'wait'
+@@
+(tryJump(), 'Space at ladder, swim '+Net.swim)
+@@
+'wait'
+@@
+SRV: const g=srv.g; const r='after Space: deck '+JSON.stringify(me.deck&&{lvl:me.deck.lvl,lx:+me.deck.lx.toFixed(1),lz:+me.deck.lz.toFixed(1)})+' climb '+!!me.climb; me.deck=null; me.climb=null; const s=Math.sin(g.yaw), co=Math.cos(g.yaw), lx=SH.hullHalf(4)+0.5, lz=4; me.x=g.x+lx*co+lz*s; me.z=g.z-lx*s+lz*co; me.y=SH.WL+1.2; me.gy=SH.WL-1.2; me.vy=1; me.swim=false; me.onGround=false; return r+' | in the air beside the hull'
+@@
+SRV: return 'after jump beside hull: deck '+JSON.stringify(me.deck&&{lvl:me.deck.lvl,lx:+me.deck.lx.toFixed(1),lz:+me.deck.lz.toFixed(1)})

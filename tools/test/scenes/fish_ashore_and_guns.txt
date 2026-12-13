@@ -1,0 +1,9 @@
+SRV: const d=srv._debug; me.hp=9999; srv.world.time=12; let zs=0; for(let z=500;z<540;z+=0.25){ if(SH.terrainH(me.x,z)<SH.WL-0.5){zs=z;break} } let zl=zs; while(SH.terrainH(me.x,zl)<SH.WL+0.15) zl-=0.25; me.z=zl-3.5; me.swim=false; me.equip.main='fishing_rod'; d.spawnSchool&&0; const f=[...d.fishes.values()].sort((a,b)=>Math.hypot(a.x-me.x,a.z-me.z)-Math.hypot(b.x-me.x,b.z-me.z))[0]; f.x=me.x; f.z=zs+2; f.st=1; f.lure=me.id; f.sta=0; srv.f=f; d.lines.set(me.id,{c:me.id,x:f.x,z:f.z,st:'hook',t:0,dur:0,fish:f.id,len:Math.hypot(f.x-me.x,f.z-me.z),ten:0,reel:true,run:false,ph:2,next:9}); srv.tr=[]; srv.iv=setInterval(()=>{ srv.tr.push(f.st+':'+Math.hypot(f.x-me.x,f.z-me.z).toFixed(1)+(SH.terrainH(f.x,f.z)>SH.WL+0.02?'L':'w')+(d.lines.has(me.id)?'*':'')); if(srv.tr.length>60) clearInterval(srv.iv); },300); return 'fish '+(f.z-me.z).toFixed(1)+' m out; shore at '+(zl-me.z).toFixed(1)+' m; rod '+!!me.w.rod
+@@
+'reeling'
+@@
+SRV: const f=srv.f, d=srv._debug; return 'mid: st '+f.st+' dist '+Math.hypot(f.x-me.x,f.z-me.z).toFixed(2)+' on land '+(SH.terrainH(f.x,f.z)>SH.WL)+' y-WL '+(f.y-SH.WL).toFixed(2)+' line '+d.lines.has(me.id)
+@@
+'reeling 2'
+@@
+SRV: const f=srv.f, d=srv._debug; clearInterval(srv.iv); const r='trace '+srv.tr.join(' ')+' end: st '+f.st+' dist '+Math.hypot(f.x-me.x,f.z-me.z).toFixed(2)+' on land '+(SH.terrainH(f.x,f.z)>SH.WL)+' line '+d.lines.has(me.id); d.lines.delete(me.id); me.equip.main='flintlock_pistol'; me.loaded=true; me.reloadT=0; me.inv[0]={id:'stone_shot',n:5}; me.inv[1]=null; me.aimX=me.x+10; me.aimZ=me.z; const a=d.rangedPress(me); const r2=' | no powder: fired '+a+' shot left '+d.invCount(me,'stone_shot'); me.inv[1]={id:'powder_satchel',n:3}; me.loaded=true; const b=d.rangedPress(me); return r+r2+' | with powder: fired '+b+' shot '+d.invCount(me,'stone_shot')+' powder '+d.invCount(me,'powder_satchel')

@@ -1,5 +1,6 @@
-// City — rules shared by the server and the client: the protocol number, the city layout, the ground and walls,
-// and the character appearance options. The layout is a pure function of the seed, so both sides build the same city.
+// City — the city's layout, shared by the server and the client: blocks, buildings, parks, street furniture, and the
+// water (a river with bridges, the harbour, park ponds, plaza pools) with the ground height everywhere. The layout is a pure
+// function of the seed, so both sides build the same city. Sunder's shared rules (shared.js) ask this file for the ground.
 (function (root, factory) {
   const C = factory();
   if (typeof module === 'object' && module.exports) module.exports = C; else root.CITY = C;
@@ -16,6 +17,18 @@
   const HALF = SIZE / 2;
   const CURB = 0.15;
   const GF = 4.2, FH = 3.2; // ground floor and upper floor heights
+
+  /* ---------- water ---------- */
+  const WATER_Y = -0.45;               // the water's surface (Sunder's WL)
+  const RIVER_J = 3;                   // the river runs where east-west street 3 would be
+  const RIVER_C = -HALF + ROAD / 2 + RIVER_J * PITCH;
+  const CH0 = RIVER_C - ROAD / 2 - WALK, CH1 = RIVER_C + ROAD / 2 + WALK; // the channel takes the street and both pavements
+  const BRIDGE_W = ROAD / 2 + 2;       // half width of a bridge: the road and a footway each side
+  const QUAY = HALF + 8;               // the harbour's edge: a promenade along the south of the city, then the sea
+  const SEA_END = HALF + 110;
+  const EDGE = 24;                     // grass round the other three sides, then the edge of the world
+  const BED = { river: -2.3, sea: -3.4, pond: -1.9, pool: -2.0 };
+  const RAMPS = [-130, 0, 130], PIERS = [-70, 70], BEACH = [150, HALF + EDGE];
   const streetC = i => -HALF + ROAD / 2 + i * PITCH;
   const blockX0 = i => -HALF + ROAD + i * PITCH;
 
@@ -49,7 +62,7 @@
   function gen(seed) {
     const R = rng(seed * 7919 + 17);
     bid = 0;
-    const C = { seed, buildings: [], props: [], cars: [], boxes: [], areas: [], blocks: [], cell: 12, grid: new Map() };
+    const C = { seed, buildings: [], props: [], cars: [], boxes: [], areas: [], blocks: [], water: [], cell: 12, grid: new Map() };
 
     // block plan: the middle block is a park with the basketball court; the rest is drawn from the mix below
     const kinds = [];
@@ -65,17 +78,21 @@
       const x0 = blockX0(bx), z0 = blockX0(bz), b = { bx, bz, kind, x0, z0, x1: x0 + BLOCK, z1: z0 + BLOCK, court: bz * NB + bx === mid };
       C.blocks.push(b);
       const lot = [x0 + WALK, z0 + WALK, x0 + BLOCK - WALK, z0 + BLOCK - WALK];
+      // blocks on the river give their street-side pavement to the channel and keep a riverside walk inside
+      b.river = bz === RIVER_J - 1 ? 's' : bz === RIVER_J ? 'n' : '';
+      if (b.river === 's') lot[3] -= WALK; else if (b.river === 'n') lot[1] += WALK;
       if (kind === 'row') rowBlock(C, R, lot, 3, 7, 0.55);
       else if (kind === 'shops') shopBlock(C, R, lot);
       else if (kind === 'tower') towerBlock(C, R, lot);
       else if (kind === 'lot') parkingBlock(C, R, lot);
-      else parkBlock(C, R, lot, b.court);
+      else parkBlock(C, R, lot, b.court, b);
       pavement(C, R, b);
     }
-    streets(C, R);
+    river(C, R); harbour(C, R);
     for (const bd of C.buildings) addBox(C, bd.x0, bd.z0, bd.x1, bd.z1, 0, bd.h + 1, 'bld');
     places(C, R);
     extras(C, CITY_RNG(seed * 104729 + 11));
+    C.groundAt = groundFn(C);
     return C;
   }
 
@@ -180,6 +197,14 @@
       }
     }
     for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; const x = cx + ox + Math.sin(a) * (w / 2 + 4), z = cz + oz + Math.cos(a) * (d / 2 + 4); prop(C, 'bench', x, z, a + Math.PI, {}); }
+    // a swimming pool in the plaza where there is room: deep at one end, a gentle slope into the shallow end
+    const bx0 = cx + ox - w / 2 - 2, bx1 = cx + ox + w / 2 + 2, bz0 = cz + oz - d / 2 - 2, bz1 = cz + oz + d / 2 + 2;
+    for (const [px, pz] of [[x0 + 12, z0 + 8], [x1 - 12, z0 + 8], [x0 + 12, z1 - 8], [x1 - 12, z1 - 8], [x0 + 9, cz], [x1 - 9, cz]]) {
+      const P = { k: 'pool', x0: px - 7, x1: px + 7, z0: pz - 3.5, z1: pz + 3.5, shallow: px < cx ? 'w' : 'e' };
+      if (P.x1 > bx0 && P.x0 < bx1 && P.z1 > bz0 && P.z0 < bz1) continue;
+      if (C.boxes.some(b => b.x1 > P.x0 - 0.5 && b.x0 < P.x1 + 0.5 && b.z1 > P.z0 - 0.5 && b.z0 < P.z1 + 0.5)) continue;
+      C.water.push(P); break;
+    }
   }
 
   function parkingBlock(C, R, lot) {
@@ -193,8 +218,11 @@
     prop(C, 'fence', (x0 + x1) / 2, z0 + d + 0.2, 0, { len: x1 - x0 - 2 });
   }
 
-  function parkBlock(C, R, lot, court) {
+  function parkBlock(C, R, lot, court, blk) {
     const [x0, z0, x1, z1] = lot, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    // a pond in the south-west quarter, with gently sloping banks you can wade in from
+    const pond = { k: 'pond', x: cx - 14, z: cz + 14, rx: 9.5, rz: 6.5 }; C.water.push(pond); blk.pond = pond;
+    const inPond = (x, z, pad) => Math.hypot((x - pond.x) / (pond.rx + pad), (z - pond.z) / (pond.rz + pad)) < 1;
     C.areas.push({ k: 'grass', x0, z0, x1, z1 });
     C.areas.push({ k: 'path', x0: cx - 1.6, z0, x1: cx + 1.6, z1 });
     C.areas.push({ k: 'path', x0, z0: cz - 1.6, x1, z1: cz + 1.6 });
@@ -217,6 +245,7 @@
       if (Math.abs(x - cx) < 3.5 || Math.abs(z - cz) < 3.5) continue;
       if (court && x > cx + 3 && x < cx + 23 && z < z0 + 32) continue;
       if (!court && Math.hypot(x - cx, z - cz) < 7) continue;
+      if (inPond(x, z, 2)) continue;
       prop(C, 'tree', x, z, R.range(0, 6.28), { s: R.range(0.9, 1.35), park: 1 });
     }
     for (const [x, z, r] of [[cx - 6, cz - 2.6, 0], [cx - 12, cz + 2.6, Math.PI], [cx + 2.6, cz + 9, -Math.PI / 2], [cx - 2.6, cz - 12, Math.PI / 2]]) prop(C, 'bench', x, z, r, {});
@@ -232,6 +261,7 @@
     ];
     const trees = b.kind === 'row' || b.kind === 'shops' ? R.chance(0.7) : b.kind !== 'park';
     for (const s of sides) {
+      if ((b.river === 's' && s.nz === 1) || (b.river === 'n' && s.nz === -1)) continue; // that side is the river now
       const face = Math.atan2(s.nx, s.nz);
       const at = (t, inset) => [s.x0 + s.dx * t - s.nx * inset, s.z0 + s.dz * t - s.nz * inset];
       for (let t = 10; t <= BLOCK - 10; t += 26) { const [x, z] = at(t, 0.6); prop(C, 'lamp', x, z, face, {}); }
@@ -241,7 +271,10 @@
       if (R.chance(0.25)) { const [x, z] = at(R.range(20, 50), 1.1); prop(C, 'bench', x, z, face + Math.PI, {}); }
     }
     // traffic lights at every corner: one head faces traffic coming along the street in x, one along the street in z
-    for (const [x, z, fx, fz] of [[b.x0 + 0.7, b.z0 + 0.7, 1, 1], [b.x1 - 0.7, b.z0 + 0.7, -1, 1], [b.x0 + 0.7, b.z1 - 0.7, 1, -1], [b.x1 - 0.7, b.z1 - 0.7, -1, -1]]) prop(C, 'light', x, z, 0, { fx, fz });
+    for (const [x, z, fx, fz] of [[b.x0 + 0.7, b.z0 + 0.7, 1, 1], [b.x1 - 0.7, b.z0 + 0.7, -1, 1], [b.x0 + 0.7, b.z1 - 0.7, 1, -1], [b.x1 - 0.7, b.z1 - 0.7, -1, -1]]) {
+      if ((b.river === 's' && fz < 0) || (b.river === 'n' && fz > 0)) continue;
+      prop(C, 'light', x, z, 0, { fx, fz });
+    }
   }
 
   function streets(C, R) {
@@ -255,6 +288,79 @@
       }
     }
   }
+
+  /* ---------- the river: a channel where street 3 was, a bridge for every avenue, railings along the banks ---------- */
+  function river(C, R) {
+    C.water.push({ k: 'river', x0: -HALF - EDGE, x1: HALF + EDGE, z0: CH0, z1: CH1 });
+    C.bridges = [];
+    for (let i = 0; i <= NB; i++) { const x = streetC(i); C.bridges.push({ x0: x - BRIDGE_W, x1: x + BRIDGE_W, z0: CH0, z1: CH1 }); }
+    // railings along both banks between the bridges, and along each bridge's sides
+    const xs = [-HALF - EDGE].concat(C.bridges.flatMap(b => [b.x0, b.x1])).concat([HALF + EDGE]);
+    for (let k = 0; k < xs.length; k += 2) {
+      const a = xs[k] + 0.3, b = xs[k + 1] - 0.3; if (b - a < 1) continue;
+      // a gap in the railing halfway along each stretch, where the bank is low enough to wade in and out
+      const m = (a + b) / 2;
+      for (const z of [CH0 - 0.12, CH1 + 0.12]) { if (m - 3 - a > 1) prop(C, 'rail', (a + m - 3) / 2, z, 0, { len: m - 3 - a }); if (b - m - 3 > 1) prop(C, 'rail', (m + 3 + b) / 2, z, 0, { len: b - m - 3 }); }
+      C.riverGaps = (C.riverGaps || []).concat([m]);
+      for (let t = a + 6; t < b - 3; t += 18) for (const z of [CH0 - 0.7, CH1 + 0.7]) prop(C, 'lamp', t, z, z < RIVER_C ? 0 : Math.PI, {});
+    }
+    for (const b of C.bridges) for (const x of [b.x0 + 0.15, b.x1 - 0.15]) prop(C, 'rail', x, (CH0 + CH1) / 2, Math.PI / 2, { len: CH1 - CH0 + 0.6, bridge: 1 });
+  }
+  /* ---------- the harbour: a promenade, the quay, piers, slipways into the water and a little beach ---------- */
+  function harbour(C, R) {
+    C.water.push({ k: 'sea', x0: -HALF - EDGE, x1: HALF + EDGE, z0: QUAY, z1: SEA_END + 400 });
+    C.piers = PIERS.map(x => ({ x0: x - 3, x1: x + 3, z0: QUAY - 0.2, z1: QUAY + 40 }));
+    C.ramps = RAMPS.map(x => ({ x0: x - 4, x1: x + 4, z0: QUAY, z1: QUAY + 7 }));
+    C.beach = { x0: BEACH[0], x1: BEACH[1], z0: QUAY - 2, z1: QUAY + 28 };
+    // along the quay: lamps, bollards, benches; along the piers: bollards
+    for (let x = -HALF + 6; x < HALF - 4; x += 16) {
+      if (x > BEACH[0] - 2 || RAMPS.some(r => Math.abs(x - r) < 6) || PIERS.some(p => Math.abs(x - p) < 5)) continue;
+      prop(C, 'lamp', x, HALF + 0.7, 0, {}); prop(C, 'bollard', x + 8, QUAY - 0.5, 0, {});
+      if (R.chance(0.35)) prop(C, 'bench', x + 4, HALF + 2, Math.PI, {});
+    }
+    for (const p of C.piers) for (let z = p.z0 + 6; z < p.z1; z += 8) { prop(C, 'bollard', p.x0 + 0.4, z, 0, {}); prop(C, 'bollard', p.x1 - 0.4, z, 0, {}); }
+    // the quay edge: a lip you can grab from the water and climb out by
+    const edgeX = [-HALF - EDGE].concat(C.ramps.flatMap(r => [r.x0, r.x1])).concat(C.piers.flatMap(p => [p.x0, p.x1])).concat([C.beach.x0]).sort((a, b) => a - b);
+    for (let k = 0; k < edgeX.length - 1; k++) {
+      const a = edgeX[k], b = edgeX[k + 1], mid = (a + b) / 2;
+      if (C.ramps.some(r => mid > r.x0 && mid < r.x1) || C.piers.some(p => mid > p.x0 && mid < p.x1) || mid > C.beach.x0) continue;
+      addBox(C, a, QUAY - 0.6, b, QUAY + 0.35, BED.sea, CURB, 'ledge');
+    }
+    for (const p of C.piers) { addBox(C, p.x0 - 0.35, QUAY, p.x0 + 0.6, p.z1, BED.sea, CURB, 'ledge'); addBox(C, p.x1 - 0.6, QUAY, p.x1 + 0.35, p.z1, BED.sea, CURB, 'ledge'); addBox(C, p.x0 - 0.35, p.z1 - 0.6, p.x1 + 0.35, p.z1 + 0.35, BED.sea, CURB, 'ledge'); }
+  }
+  /* ---------- the ground: how high it is anywhere (water beds included). Sunder's terrainH calls this. ---------- */
+  function groundFn(C) {
+    const ponds = new Map(), pools = [];
+    for (const w of C.water) if (w.k === 'pool') pools.push(w);
+    for (const b of C.blocks) if (b.pond) ponds.set(b.bx * 16 + b.bz, b.pond);
+    const lim = HALF + EDGE;
+    return function ground(x, z) {
+      if (z >= HALF) {
+        if (z <= QUAY) return x > BEACH[0] - 2 ? beachH(x, z) : CURB;                  // the promenade
+        for (const p of C.piers) if (x >= p.x0 && x <= p.x1 && z <= p.z1) return CURB;
+        for (const r of C.ramps) if (x >= r.x0 && x <= r.x1 && z <= r.z1 + 3) return Math.max(BED.sea, CURB - (z - QUAY) * 0.42);
+        if (x > BEACH[0] - 2) return beachH(x, z);
+        return BED.sea;
+      }
+      if (z > CH0 && z < CH1) {
+        for (const b of C.bridges) if (x >= b.x0 && x <= b.x1) return 0;               // the bridge deck, at road level
+        const e = Math.min(z - CH0, CH1 - z);                                            // banks: steep stone, but you can wade out
+        return Math.max(BED.river, CURB - e * 1.05);
+      }
+      if (x < -HALF || x > HALF || z < -HALF) return CURB;                               // the grass round the city
+      const u = x + HALF - ROAD, v = z + HALF - ROAD;
+      if (u < 0 || v < 0) return 0;
+      const i = Math.floor(u / PITCH), j = Math.floor(v / PITCH);
+      if (i >= NB || j >= NB || u - i * PITCH >= BLOCK || v - j * PITCH >= BLOCK) return 0; // street
+      const pd = ponds.get(i * 16 + j);
+      if (pd) { const q = Math.hypot((x - pd.x) / pd.rx, (z - pd.z) / pd.rz); if (q < 1) return Math.max(BED.pond, CURB - (1 - q) * Math.min(pd.rx, pd.rz) * 0.95); }
+      for (const P of pools) if (x > P.x0 && x < P.x1 && z > P.z0 && z < P.z1) { const u2 = P.shallow === 'w' ? x - P.x0 : P.x1 - x; return Math.max(BED.pool, -0.15 - u2 * 0.45); }
+      return CURB;
+    };
+    function beachH(x, z) { const t = clamp01((z - (QUAY - 2)) / 30); return CURB - t * (CURB - BED.sea) * 1.0 - Math.max(0, (BEACH[0] + 2 - x)) * 0.3; }
+  }
+  const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  const BOUNDS = { x0: -HALF - EDGE + 1, x1: HALF + EDGE - 1, z0: -HALF - EDGE + 1, z1: SEA_END };
 
   // sizes and handling: mass kg, engine force N, top speed m/s, grip (tyre friction), steering lock rad
   const CAR_TYPES = [
@@ -271,13 +377,13 @@
   }
 
   // props with their blocking boxes (radius or half sizes along the prop's own axes)
-  const PROP_BOX = { hotdog: [0.95, 0.55, 1.0], atm: [0.4, 0.3, 1.9], lamp: [0.15, 0.15, 5], light: [0.15, 0.15, 4], tree: [0.25, 0.25, 4], hydrant: [0.22, 0.22, 0.75], bin: [0.3, 0.3, 0.95], bench: [0.9, 0.3, 0.5], dumpster: [1.0, 0.65, 1.3], planter: [0.7, 0.7, 0.6], hoop: [0.3, 0.3, 3.4], fountain: [2.6, 2.6, 0.7] };
+  const PROP_BOX = { bollard: [0.18, 0.18, 0.6], hotdog: [0.95, 0.55, 1.0], atm: [0.4, 0.3, 1.9], lamp: [0.15, 0.15, 5], light: [0.15, 0.15, 4], tree: [0.25, 0.25, 4], hydrant: [0.22, 0.22, 0.75], bin: [0.3, 0.3, 0.95], bench: [0.9, 0.3, 0.5], dumpster: [1.0, 0.65, 1.3], planter: [0.7, 0.7, 0.6], hoop: [0.3, 0.3, 3.4], fountain: [2.6, 2.6, 0.7] };
   function prop(C, k, x, z, yaw, o) {
     const p = Object.assign({ k, x, z, yaw }, o);
     C.props.push(p);
-    if (k === 'fence') {
+    if (k === 'fence' || k === 'rail') {
       const hl = p.len / 2, cos = Math.abs(Math.cos(yaw)) > 0.5;
-      addBox(C, cos ? x - hl : x - 0.06, cos ? z - 0.06 : z - hl, cos ? x + hl : x + 0.06, cos ? z + 0.06 : z + hl, 0, p.tall ? 3 : 1.2, 'fence');
+      addBox(C, cos ? x - hl : x - 0.06, cos ? z - 0.06 : z - hl, cos ? x + hl : x + 0.06, cos ? z + 0.06 : z + hl, 0, k === 'rail' ? (p.bridge ? 1.05 : 1.15) : p.tall ? 3 : 1.2, 'fence');
       return p;
     }
     const b = PROP_BOX[k]; if (!b) return p;
@@ -505,6 +611,7 @@
 
   return {
     PROTOCOL, ROAD, WALK, BLOCK, PITCH, NB, SIZE, HALF, CURB, GF, FH, streetC, blockX0,
+    WATER_Y, RIVER_J, RIVER_C, CH0, CH1, QUAY, SEA_END, EDGE, BED, BOUNDS,
     STYLES, AWNINGS, CAR_COLORS, CAR_TYPES, PROP_BOX, LOOK, CLOCK, LIGHTS, LIGHT_CYCLE, DIRS, LANE, JOBS, OFFICE_JOBS,
     light, laneAt, junctionOK, corner, WORK,
     rng, gen, world, inBlock, spawn, cleanLook, randomLook, cleanName

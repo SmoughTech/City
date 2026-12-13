@@ -1,8 +1,8 @@
 {
   "name": "city",
   "productName": "City",
-  "version": "0.7.0",
-  "description": "A multiplayer city life sim.",
+  "version": "0.8.0",
+  "description": "A modern city life sim on the Sunder engine.",
   "author": "SmoughTech",
   "license": "UNLICENSED",
   "private": true,
@@ -10,6 +10,7 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win",
+    "dist:all": "electron-builder --win --linux",
     "release": "electron-builder --win --publish always",
     "server": "node server/server.js",
     "build:client": "sh client/build.sh"
@@ -26,7 +27,7 @@
   "build": {
     "appId": "com.smoughtech.city",
     "productName": "City",
-    "copyright": "Copyright © SmoughTech",
+    "copyright": "Copyright \u00a9 SmoughTech",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -37,7 +38,6 @@
       "launcher/**/*",
       "game/**/*",
       "shared/**/*",
-      "core/**/*",
       "server/*.js",
       "package.json"
     ],
@@ -61,6 +61,17 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "City"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "build/icon.png",
+      "category": "Game",
+      "artifactName": "City-${version}.${ext}"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "build/icon.png",
+      "category": "public.app-category.action-games"
     }
   }
 }

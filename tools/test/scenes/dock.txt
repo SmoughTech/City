@@ -1,0 +1,25 @@
+SRV: let zs=null; for(let z=480;z<530;z+=0.25){ if(SH.terrainH(-380,z)<SH.WL+0.05){zs=z;break} } const d=srv._debug; const st=d.addStruct({type:'dock',x:-380,z:zs-0.9+4,rot:0,y:SH.DOCK.base,owner:'Tester',built:true}); srv.dock=st; d.ev({k:'struct',s:d.structOut(st)}); me.x=-380; me.z=st.z+2.6; me.y=SH.DOCK.top+0.1; me.swim=false; me.inv[0]={id:'plank',n:60}; me.youDirty=true; return 'shore z '+zs+' dock '+st.id+' boxes '+st.boxes.length+' depth at end '+SH.waterDepth(-380,st.z+3.4).toFixed(2)
+@@
+(__dress(), __cam(9,7,-4,0.5), 'lv1')
+@@
+(__cam(), queueAction('use',1), 'F upgrade 1')
+@@
+SRV: me.z=srv.dock.z-4+14-1.2; me.y=SH.DOCK.top+0.1; me.swim=false; return 'lv '+srv.dock.lv+' boxes '+srv.dock.boxes.length+' planks '+(me.inv[0]&&me.inv[0].n)+' depth at end '+SH.waterDepth(-380,srv.dock.z+9.4).toFixed(2)
+@@
+(queueAction('use',1), 'F upgrade 2')
+@@
+SRV: const st=srv.dock, z1=st.z-4+22; const d=srv._debug; const g=d.spawnBoat('galleon',-380-3.6-2.55, z1+1.5, 0,'Tester'); srv.g=g; const rb=d.spawnBoat('rowboat',-380+2.9+0.8, z1-2.6, 0,'Tester'); srv.rb=rb; return 'lv '+st.lv+' boxes '+st.boxes.length+' planks '+(me.inv[0]&&me.inv[0].n)+' galleon fits '+SH.boatFits(SH.BOATS.galleon,g.x,g.z,0)+' depth '+SH.waterDepth(g.x,g.z).toFixed(2)
+@@
+__cam(14,11,6,0.5)
+@@
+__cam(-16,9,14,1.5)
+@@
+SRV: const st=srv.dock, z1=st.z-4+22; me.x=-380-3.0; me.z=z1-1.2; me.y=SH.WL+SH.GALLEON.deck[0]+0.05; me.swim=false; me.vy=0; return 'on stage, support '+(me.y-SH.WL).toFixed(2)
+@@
+SRV: const r='stage y '+(me.y-SH.WL).toFixed(2)+' gy '+(me.gy-SH.WL).toFixed(2); me.x=srv.g.x+1.8; me.z=srv.g.z-2; me.y=SH.WL+2.2; me.vy=0; me.swim=false; return r+' -> stepped off toward ship'
+@@
+SRV: const r='deck after step '+JSON.stringify(me.deck&&{id:me.deck.id===srv.g.id,lx:+me.deck.lx.toFixed(2),lz:+me.deck.lz.toFixed(2)}); me.deck=null; me.x=srv.rb.x; me.z=srv.rb.z+0.3; me.y=SH.WL+0.4; me.vy=0; me.swim=false; return r+' -> dropped over rowboat'
+@@
+SRV: return 'rowboat deck '+JSON.stringify(me.deck&&{id:me.deck.id===srv.rb.id,lx:+me.deck.lx.toFixed(2),lz:+me.deck.lz.toFixed(2)})+' y '+(me.y-SH.WL).toFixed(2)
+@@
+__cam(3,2.5,4,0.6)

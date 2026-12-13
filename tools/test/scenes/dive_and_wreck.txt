@@ -1,0 +1,31 @@
+SRV: const d=srv._debug; me.hp=9999; srv.world.time=12; srv.world.seasonOff=1; srv.world.wxSeason=undefined; d.setWeather('storm',30); let zz=0; for(let z=560;z<640;z+=4){ if(SH.boatFits(SH.BOATS.galleon,-380,z,0)){zz=z;break} } const g=d.spawnBoat('galleon',-380,zz,0,'Tester'); srv.g=g; d.deckBoard(me,g,1,0.8,-2); return 'below deck in a storm; depth '+SH.waterDepth(-380,zz).toFixed(1)
+@@
+(()=>{__dress(); for(let i=0;i<300;i++)Weather.update(0.05); return 'storm '+Weather.rain.toFixed(2)})()
+@@
+'below deck storm 2'
+@@
+SRV: const d=srv._debug, g=srv.g; d.setWeather('clear',30); const ch=[...srv.world.structs.values()].find(s=>s.ship===g.key&&s.type==='chest'); ch.inv={gold_coin:25,iron_bar:4}; me.deck=null; me.x=g.x+9; me.z=g.z; me.y=SH.WL-1.2; me.swim=true; srv.gx=g.x; srv.gz=g.z; d.die(g,null,0,0); return 'ship broken; bed depth '+SH.waterDepth(g.x,g.z).toFixed(1)
+@@
+'sinking'
+@@
+SRV: const w=[...srv.world.items.values()].find(i=>i.wreck); srv.w=w; if(!w) return 'NO WRECK'; me.x=w.x+1.5; me.z=w.z+2.5; const r0='wreck '+w.wreck+' y-WL '+(w.y-SH.WL).toFixed(1)+' inv '+JSON.stringify(w.inv)+' label '+w.label; srv.msgs=[]; const om=me.msg.bind(me); me.msg=(t,...a)=>{srv.msgs.push(t); return om(t,...a)}; srv._debug.takeItem(me,w,'all'); return r0+' | at surface: '+srv.msgs.pop()+' breath '+me.breath
+@@
+(__cam(), 'over the wreck at the surface')
+@@
+(Input.keys.ControlLeft=true, 'holding dive')
+@@
+'diving shot'
+@@
+(Input.keys.ControlLeft=false, 'dive '+(Net.dive||0).toFixed(1)+' client breath '+Net.breath.toFixed(0))
+@@
+SRV: const r='dive '+(me.dive||0).toFixed(1)+' y-WL '+(me.y-SH.WL).toFixed(1)+' breath '+me.breath.toFixed(0); me.inv[0]=null; srv._debug.takeItem(me,srv.w,'all'); return r+' | took: inv '+JSON.stringify(me.inv.filter(Boolean).slice(0,4))+' wreck left '+JSON.stringify(srv.w.inv)
+@@
+SRV: me.breath=2; srv.hold=setInterval(()=>{me.inp.dv=-1},50); return 'nearly out of breath'
+@@
+'drowning'
+@@
+SRV: clearInterval(srv.hold); const r='breath '+me.breath.toFixed(1)+' hp '+Math.round(me.hp); me.inp.dv=1; srv.hold=setInterval(()=>{me.inp.dv=1},50); return r
+@@
+'surfacing'
+@@
+SRV: clearInterval(srv.hold); return 'dive '+(me.dive||0).toFixed(2)+' breath '+me.breath.toFixed(0)

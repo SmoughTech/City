@@ -1,0 +1,27 @@
+SRV: const d=srv._debug; const st=d.addStruct({type:'guildstone',x:me.x+1.6,z:me.z+1.2,rot:0.3,owner:'Tester',built:true}); d.ev({k:'struct',s:d.structOut(st)}); const rb=d.spawnBoat('rowboat',-384,562,1,'Tester'); srv.rb=rb; return 'stone '+st.id
+@@
+(__dress(), __cam(3.2,2.0,4.4,1.1), 'stone day')
+@@
+(__time(23.5), 'night')
+@@
+(__cam(), send({t:'cmd',text:'7771'}), 'unlock')
+@@
+(send({t:'cmd',text:'raid insane'}), 'raid insane')
+@@
+SRV: const r='raidNext '+srv.world.raidNext+' force '+srv.world.forceBlood; srv.world.time=20.4; return r
+@@
+SRV: return 'blood '+JSON.stringify(srv.world.blood&&{lv:srv.world.blood.lv,raids:srv.world.blood.raids.length})+' time '+srv.world.time.toFixed(2)
+@@
+SRV: me.x=srv.rb.x+0.2; me.z=srv.rb.z+1.2; me.swim=true; return 'by rowboat'
+@@
+(queueAction('use',1), 'F climb into rowboat')
+@@
+SRV: const r=JSON.stringify(me.deck&&{lx:me.deck.lx,lz:me.deck.lz}); if(me.deck){me.deck.lx=0;me.deck.lz=-0.2;} return 'rowboat deck '+r
+@@
+(queueAction('use',1), 'F oars')
+@@
+(Input.keys.KeyW=true, Input.mx=innerWidth*0.5, Input.my=innerHeight*0.9, 'row')
+@@
+SRV: return 'mount '+(me.mount===srv.rb.id)+' rb spd '+Math.hypot(srv.rb.vx,srv.rb.vz).toFixed(2)+' yaw '+srv.rb.yaw.toFixed(2)
+@@
+(Input.keys.KeyW=false, __cam(4,3,5,0.5), 'rowboat view')

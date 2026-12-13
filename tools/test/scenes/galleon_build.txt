@@ -1,0 +1,23 @@
+SRV: const d=srv._debug; const g=d.spawnBoat('galleon',-368,585,0.3,'Tester'); srv.g=g; const s=Math.sin(g.yaw), co=Math.cos(g.yaw), lx=SH.hullHalf(SH.GALLEON.sideZ)+0.9, lz=SH.GALLEON.sideZ; me.x=g.x+lx*co+lz*s; me.z=g.z-lx*s+lz*co; me.inv[0]={id:'plank',n:60}; me.inv[1]={id:'stone',n:40}; me.inv[2]={id:'fiber',n:20}; me.youDirty=true; return 'galleon '+g.id
+@@
+(__dress(), queueAction('use',1), 'F at ladder')
+@@
+SRV: return JSON.stringify({deck:me.deck, climb:!!me.climb, y:+(me.y-SH.WL).toFixed(2), furn: [...srv.world.structs.values()].filter(s=>s.ship===srv.g.key).length})
+@@
+SRV: me.deck.lx=0; me.deck.lz=2.6; return 'moved to mid deck'
+@@
+(()=>{ const c=me(); Build.start('chest'); const v=new THREE.Vector3(c.pos.x+0.9, c.groundY, c.pos.z+0.9).project(camera); Input.mx=(v.x+1)/2*innerWidth; Input.my=(1-v.y)/2*innerHeight; Build.update(); const r='chest valid '+Build.valid+' why '+Build.why; Build.place(); return r })()
+@@
+(()=>{ const c=me(); Build.start('guildstone'); const v=new THREE.Vector3(c.pos.x-1.1, c.groundY, c.pos.z+0.6).project(camera); Input.mx=(v.x+1)/2*innerWidth; Input.my=(1-v.y)/2*innerHeight; Build.update(); const r='stone valid '+Build.valid+' why '+Build.why; Build.place(); return r })()
+@@
+SRV: const L=[...srv.world.structs.values()].filter(s=>s.ship===srv.g.key&&s.user); for(const s of L){s.built=true; srv._debug.ev({k:'struct',s:srv._debug.structOut(s)});} return 'user structs '+L.map(s=>s.type+'@'+s.lx+','+s.lz+' lvl'+s.lvl).join(' ; ')+' furn '+JSON.stringify(srv.g.furn)
+@@
+__cam(4,3.2,5.5,1.0)
+@@
+SRV: me.deck.lx=SH.hullHalf(SH.GALLEON.sideZ)-0.5; me.deck.lz=SH.GALLEON.sideZ; return 'at rail by ladder'
+@@
+(__cam(), queueAction('use',1), 'F at rail')
+@@
+SRV: return JSON.stringify({deck:me.deck, climb:me.climb&&me.climb.mode, y:+(me.y-SH.WL).toFixed(2), swim:me.swim})
+@@
+__cam(-12,7,-9,1.5)

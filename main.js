@@ -41,9 +41,9 @@ function aiSave(o) {
 function startHost() {
   if (host && host.ready) return Promise.resolve(host.info);
   const S = require('./server/server.js');
-  const save = path.join(app.getPath('userData'), 'world.json');
+  const save = path.join(app.getPath('userData'), 'city-world.json'); // a new file: worlds from City 0.7 and earlier do not carry over
   const tryPort = port => new Promise((resolve, reject) => {
-    const srv = S.start({ port, save, ai: aiLoad(), log: m => console.log('[city]', m), onListen: () => resolve(srv), onError: e => reject(Object.assign(e, { port })) });
+    let srv; srv = S.start({ port, save, ai: aiLoad(), log: (...m) => console.log('[city]', ...m), onListening: () => resolve(srv), onError: e => reject(Object.assign(e, { port })) });
   });
   const attempt = async () => {
     let last;

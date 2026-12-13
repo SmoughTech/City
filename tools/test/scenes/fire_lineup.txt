@@ -1,0 +1,11 @@
+SRV: const d=srv._debug; srv.world.time=21.5; srv.world.seasonOff=1; srv.world.wxSeason=undefined; d.setWeather('clear',30); me.hp=9999; const A=(t,dx,dz,o)=>{const x=me.x+dx,z=me.z+dz; const st=d.addStruct(Object.assign({type:t,x,z,rot:0,y:SH.terrainH(x,z),owner:'Tester',built:true},o||{})); d.ev({k:'struct',s:d.structOut(st)}); return st}; ['torch_pole','twin_torch','iron_torch','stone_brazier','iron_brazier','hanging_brazier','candle_stand','lamp_stand','lamp_post'].forEach((t,i)=>A(t,-6+i*1.6,3.2,{})); A('campfire',-2.5,0.6,{fuel:400}); A('furnace',2.5,0.4,{fuel:300}); return 'lineup'
+@@
+(__dress(), __cam(0.5,2.6,-6.5,1.3), 'dusk row')
+@@
+(__cam(-1.2,2.0,0.2,1.2), 'braziers close')
+@@
+SRV: srv.world.time=12; return 'noon'
+@@
+(__cam(-1.2,2.0,0.2,1.2), 'braziers day')
+@@
+(__cam(), 'top day')

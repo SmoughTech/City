@@ -1,0 +1,25 @@
+SRV: const d=srv._debug; me.hp=9999; srv.world.time=12; srv.world.seasonOff=1; srv.world.wxSeason=undefined; d.setWeather('clear',30); let zz=0; for(let z=545;z<640;z+=3){ if(SH.boatFits(SH.BOATS.galleon,-380,z,0)){zz=z;break} } const A=d.spawnBoat('rowboat',-380,zz,0,'Tester'), B=d.spawnBoat('rowboat',-380,zz+5.2,0,'Tester'); srv.A=A; srv.B=B; srv.zz=zz; d.deckBoard(me,A,0,0,0.3); srv.tr=[]; srv.iv=setInterval(()=>{ if(srv.tr.length<400) srv.tr.push((me.deck?'D':'a')+(me.y-SH.WL).toFixed(1)) },100); me.yaw=me.faceYaw=0; return 'two rowboats 5.2 m apart; on A deck '+!!me.deck
+@@
+'wait'
+@@
+(__dress(), tryJump(), 'jump in place: client deck '+!!Net.deck+' localVy '+Net.localVy)
+@@
+'wait'
+@@
+SRV: clearInterval(srv.iv); return 'jump trace n='+srv.tr.length+' air='+srv.tr.filter(q=>q[0]==='a').join(' ')
+@@
+SRV: const r='after landing: on A '+(me.deck&&me.deck.id===srv.A.id)+' lx,lz '+(me.deck?me.deck.lx.toFixed(2)+','+me.deck.lz.toFixed(2):'-'); SH.abilSlots=()=>['leap']; me.acd={}; me.yaw=me.faceYaw=0; me.aimX=me.x; me.aimZ=me.z+10; srv._debug.useAbility(me,0); return r+' | leapt: deck now '+!!me.deck+' vy '+me.vy.toFixed(1)
+@@
+'in the air'
+@@
+'wait'
+@@
+SRV: const r='after leap: on B '+(me.deck&&me.deck.id===srv.B.id)+' on A '+(me.deck&&me.deck.id===srv.A.id)+' swim '+me.swim+' dz from A '+(me.z-srv.A.z).toFixed(1); const d=srv._debug; const g=d.spawnBoat('galleon',-380,srv.zz+30,0,'Tester'); srv.g=g; me.deck=null; me.x=g.x+1.0; me.z=g.z+2; me.y=SH.WL-1.2; me.swim=true; me.dive=0; return r+' | put swimming inside the galleon hull'
+@@
+'wait'
+@@
+SRV: const g=srv.g; const r='swimmer pushed to x offset '+(me.x-g.x).toFixed(2)+' (hull half '+SH.hullHalf(2).toFixed(2)+') deck '+!!me.deck; me.x=g.x+1; me.z=g.z+2; me.dive=3; me.inp.dv=1; srv.hold=setInterval(()=>{me.inp.dv=1},50); return r+' | now under the keel, trying to rise'
+@@
+'wait'
+@@
+SRV: clearInterval(srv.hold); const g=srv.g; return 'under hull: dive '+me.dive.toFixed(2)+' x offset '+(me.x-g.x).toFixed(2)+' draft '+SH.BOATS.galleon.draft

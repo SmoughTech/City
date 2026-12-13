@@ -1,0 +1,27 @@
+SRV: const d=srv._debug; const sb=d.spawnBoat('sailboat',-376,563,0.5,'Tester'); srv.sb=sb; me.x=sb.x+Math.cos(0.5)*1.5; me.z=sb.z-Math.sin(0.5)*1.5; return 'spawned '+sb.id
+@@
+(__dress(), queueAction('use',1), 'F to climb in')
+@@
+JSON.stringify({deck:Net.deck, mount:Net.mountId, climb:!!Net.climb, y:+Net.localY.toFixed(2)})
+@@
+SRV: const st=[...srv.world.structs.values()].filter(s=>s.ship===srv.sb.key).map(s=>s.type+'@'+s.lx+','+s.lz+' y'+(s.y-SH.WL).toFixed(2)); me.deck.lx=0; me.deck.lz=-1.5; return 'furn '+st.join(';')+' deck '+JSON.stringify(me.deck)
+@@
+(queueAction('use',1), 'F at helm')
+@@
+JSON.stringify({deck:Net.deck, mount:Net.mountId, ride:Net.ride, sail:Net.sail})
+@@
+(Input.mx=innerWidth*0.8, Input.my=innerHeight*0.2, setSail(1), setSail(1), 'full sail + steer')
+@@
+(()=>{const b=Net.chars.get(Net.mountId); return JSON.stringify({sail:Net.sail, spd:+Net.ride.spd.toFixed(2), yaw:+Net.ride.yaw.toFixed(2), pos:[+b.c.pos.x.toFixed(1),+b.c.pos.z.toFixed(1)], rowSail:b.c.sailLv, clothF: b.c.boatParts.sailS && +b.c.boatParts.sailS.f.toFixed(2), p: b.c.boatParts.sailS && +b.c.boatParts.sailS.p.toFixed(2)})})()
+@@
+SRV: return 'srv boat '+[srv.sb.x.toFixed(1),srv.sb.z.toFixed(1),'sail',srv.sb.sail,'spd',Math.hypot(srv.sb.vx,srv.sb.vz).toFixed(2)].join(' ')
+@@
+__cam(6,4,8,1.2)
+@@
+(__cam(), setSail(-1), setSail(-1), queueAction('use',1), 'furl + let go')
+@@
+JSON.stringify({deck:Net.deck, mount:Net.mountId, sail:Net.sail})
+@@
+(tryJump(), 'hop out')
+@@
+JSON.stringify({deck:Net.deck, swim:Net.swim, y:+Net.localY.toFixed(2)})

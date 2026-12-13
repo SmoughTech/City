@@ -1,0 +1,29 @@
+SRV: const d=srv._debug; srv.world.seasonOff=1; srv.world.wxSeason=undefined; d.setWeather('clear',30); srv.world.time=22; const A=(t,dx,dz,o)=>{const x=me.x+dx,z=me.z+dz; const st=d.addStruct(Object.assign({type:t,x,z,rot:0,y:SH.terrainH(x,z),owner:'Tester',built:true},o||{})); d.ev({k:'struct',s:d.structOut(st)}); return st}; srv.cf=A('campfire',2.2,1.5,{fuel:300}); A('torch_pole',-2.5,2,{}); srv.tb=A('table',-1.5,-2.2,{}); A('firefly_lamp',3.2,-2,{}); const l2=A('firefly_lamp',-1.5,-2.2,{}); l2.y=srv.tb.y+SH.BUILDS.table.h; d.ev({k:'struct',s:d.structOut(l2)}); for(let i=0;i<7;i++) d.critSpawn('firefly', me.x+Math.sin(i)*2.5, me.z-1+Math.cos(i*1.7)*2.5); me.inv[0]={id:'jar',n:2}; me.inv[1]={id:'firefly_lamp',n:1}; me.youDirty=true; return 'set '+Object.keys(SH.LIGHTS).join(',')
+@@
+(__dress(), 'night top')
+@@
+(__cam(1.5,2.2,7.5,0.6), 'night low')
+@@
+(__cam(4.2,1.0,3.2,0.4), 'campfire close')
+@@
+(__cam(-0.4,1.5,-0.2,0.9), 'x')
+@@
+SRV: const q=[...srv._debug.critters.values()].filter(q=>q.k==='firefly'); return 'fireflies '+q.length+' y '+q.map(o=>(o.y-SH.terrainH(o.x,o.z)).toFixed(1)).join(',')
+@@
+(__cam(), document.getElementById('prompt') ? document.getElementById('prompt').textContent : 'noprompt')
+@@
+SRV: const q=[...srv._debug.critters.values()].find(q=>q.k==='firefly'); me.x=q.x-0.5; me.z=q.z; return 'moved next to firefly'
+@@
+(queueAction('use',1), 'F catch')
+@@
+SRV: return 'inv '+JSON.stringify(me.inv.filter(Boolean).slice(0,4))+' fireflies left '+[...srv._debug.critters.values()].filter(q=>q.k==='firefly').length
+@@
+SRV: const st=srv.cf; return 'campfire fuel '+st.fuel+' bank '+st.bank
+@@
+(send({t:'fire',id:[...Structs.map.values()].find(s=>s.type==='campfire').id,op:'out'}), 'put out')
+@@
+SRV: const st=srv.cf; const r='after out: fuel '+st.fuel+' bank '+Math.round(st.bank); return r
+@@
+(send({t:'fire',id:[...Structs.map.values()].find(s=>s.type==='campfire').id,op:'light'}), 'relight')
+@@
+SRV: const st=srv.cf; return 'after light: fuel '+Math.round(st.fuel)+' bank '+st.bank

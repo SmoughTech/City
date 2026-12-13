@@ -1,4 +1,0 @@
-City - audio credits
-Sound effects (CC0): Kenney (kenney.nl: Impact Sounds, RPG Audio, Interface Sounds) and artisticdude (RPG Sound Pack), by way of Sunder's audio set.
-Park birds, night crickets and fountain water: "Nature Ambient Pack Vol 1" by JC Sounds, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), opengameart.org/node/180349. Trimmed, mixed to mono and looped.
-Voices, engines, tyres, horns, sirens, traffic, wind and crossing signals are synthesized in the game.

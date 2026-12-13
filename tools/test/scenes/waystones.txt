@@ -1,0 +1,45 @@
+SRV: const d=srv._debug; me.hp=99999; srv.world.time=12; d.setWeather('clear',30); const W=[...srv.world.structs.values()].filter(s=>s.type==='waystone'); srv.W=W; for(const c of [...srv.world.chars.values()]) if(c!==me&&c.kind!=='player'&&c.alive&&W.slice(0,2).some(w=>Math.hypot(c.x-w.x,c.z-w.z)<90)) d.die(c); me.x=W[0].x+0.3; me.z=W[0].z+2.0; return 'wild waystones '+W.length+': '+W.map(w=>w.wname.split(' ')[0]+'@'+w.x+','+w.z).join(' ')
+@@
+'wait'
+@@
+'no dress'
+@@
+(queueAction('gather',1), 'E to wake')
+@@
+'wait'
+@@
+SRV: const W=srv.W; me.bleed=0; me.hp=me.maxHp; for(const c of [...srv.world.chars.values()]) if(c!==me&&c.kind!=='player'&&c.alive&&W.slice(0,2).some(w=>Math.hypot(c.x-w.x,c.z-w.z)<90)) srv._debug.die(c); const r='known '+JSON.stringify(srv.world.progress.Tester.ways); me.x=W[1].x+0.3; me.z=W[1].z+2.0; return r
+@@
+'wait'
+@@
+(queueAction('gather',1), 'E to wake the second')
+@@
+'wait'
+@@
+(__cam(2.5,2.2,5.5,1.6), 'wild gate at night')
+@@
+SRV: me.inv[0]={id:'essence_i1',n:6}; me.inv[1]={id:'stone',n:20}; me.inv[2]={id:'iron_bar',n:4}; me.youDirty=true; return 'known '+JSON.stringify(srv.world.progress.Tester.ways)
+@@
+SRV: const W=srv.W; me.x=W[1].x+0.3; me.z=W[1].z+2.0; return 'back at the stone'
+@@
+'wait'
+@@
+(__cam(), queueAction('gather',1), 'E to travel')
+@@
+'wait'
+@@
+'panel open? '+!document.getElementById('wayPanel').classList.contains('hidden')+' | '+document.getElementById('wayBody').innerText.replace(/\n/g,' / ')
+@@
+(()=>{ const b=document.querySelector('#wayBody button[data-way]'); if(!b) return 'no button'; b.click(); return 'clicked '+b.textContent })()
+@@
+SRV: const W=srv.W; const r='now at dist to first '+Math.hypot(me.x-W[0].x,me.z-W[0].z).toFixed(1)+' essence left '+srv._debug.invCount(me,'essence_i1'); const d=srv._debug; const st=d.addStruct({type:'guildstone',x:me.x+3,z:me.z+1,rot:0,y:SH.terrainH(me.x+3,me.z+1),owner:'Tester',built:true}); d.ev({k:'struct',s:d.structOut(st)}); srv.gs=st; me.x=st.x+0.2; me.z=st.z+1.6; return r
+@@
+'wait'
+@@
+(queueAction('gather',1), 'E to raise')
+@@
+'wait'
+@@
+SRV: return 'guildstone way '+srv.gs.way+' stone left '+srv._debug.invCount(me,'stone')+' ways now '+JSON.stringify(srv.world.progress.Tester.ways)
+@@
+(__cam(2.5,2.2,5.5,1.6), 'guild waystone')
