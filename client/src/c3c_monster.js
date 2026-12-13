@@ -177,7 +177,7 @@ const Camps = {
     const left = this.leftOf(c), sec = Math.ceil(left); if (sec === c.drawnSec) return; c.drawnSec = sec; const f = Math.min(1, left / (c.poi.cd || 600)); const x = c.cv.getContext('2d'); x.clearRect(0, 0, 256, 256);
     x.lineWidth = 9; x.strokeStyle = 'rgba(10,8,6,0.5)'; x.beginPath(); x.arc(128, 128, 118, 0, Math.PI * 2); x.stroke();
     x.lineWidth = 6; x.strokeStyle = 'rgba(243,217,152,0.85)'; x.beginPath(); x.arc(128, 128, 118, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); x.stroke();
-    x.font = '600 26px Georgia, serif'; x.textAlign = 'center'; x.fillStyle = 'rgba(0,0,0,0.6)'; const t = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; x.fillText(t, 129, 51); x.fillStyle = '#f3d998'; x.fillText(t, 128, 50);
+    x.font = '600 26px Segoe UI,system-ui,sans-serif'; x.textAlign = 'center'; x.fillStyle = 'rgba(0,0,0,0.6)'; const t = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; x.fillText(t, 129, 51); x.fillStyle = '#f3d998'; x.fillText(t, 128, 50);
     if (c.ring.material.map) c.ring.material.map.needsUpdate = true;
   },
   seen: null, seenKey: '',

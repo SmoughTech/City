@@ -414,7 +414,7 @@ const UI = {
     $('respawnBtn').onclick = () => { if (!Lane.backAt) send({ t: 'respawn' }); }; $('deathSel').onclick = () => send({ t: 'tosel' }); $('mChars').onclick = () => { Menu.toggle(false); send({ t: 'tosel' }); };
     $('reconnectBtn').onclick = () => { $('disc').classList.add('hidden'); connect(Net.url, Net.acct); };
     $('conInput').addEventListener('keydown', e => {
-      if (e.key === 'Enter') { const v = e.target.value.trim(); if (v && /^copy$/i.test(v)) { this.conCopy(0); e.target.value = ''; return; } if (v && /^perf\s+test$/i.test(v)) { PerfTest.start(); e.target.value = ''; return; } if (v && /^perf$/i.test(v)) { this._perfMark = $('conLog').children.length; this.conLines([`Sunder ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : '?'} (server ${Net.serverV || '?'}) perf report, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC, at ${me() ? Math.round(me().pos.x) + ',' + Math.round(me().pos.z) : '?'}`], true); this.conLines(Lag.report(), true); this._perfWait = true; } if (v) { this.conLines(['> ' + (Net.admin || /^\d+$/.test(v) ? (Net.admin ? v : '••••') : v)], true); send({ t: 'cmd', text: v }); } e.target.value = ''; }
+      if (e.key === 'Enter') { const v = e.target.value.trim(); if (v && /^copy$/i.test(v)) { this.conCopy(0); e.target.value = ''; return; } if (v && /^perf\s+test$/i.test(v)) { PerfTest.start(); e.target.value = ''; return; } if (v && /^perf$/i.test(v)) { this._perfMark = $('conLog').children.length; this.conLines([`City ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : '?'} (server ${Net.serverV || '?'}) perf report, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC, at ${me() ? Math.round(me().pos.x) + ',' + Math.round(me().pos.z) : '?'}`], true); this.conLines(Lag.report(), true); this._perfWait = true; } if (v) { this.conLines(['> ' + (Net.admin || /^\d+$/.test(v) ? (Net.admin ? v : '••••') : v)], true); send({ t: 'cmd', text: v }); } e.target.value = ''; }
       if (e.key === 'Escape' || e.key === '`' || e.key === '~') { e.preventDefault(); this.toggleConsole(false); }
       e.stopPropagation();
     });
@@ -501,7 +501,7 @@ const UI = {
     P.innerHTML = h;
   },
   conLines(lines, isInput) { if (this._perfWait && !isInput) { this._perfWait = false; setTimeout(() => this.conCopy(this._perfMark || 0), 0); } if (Net.admin || (lines[0] && /Access granted/.test(lines[0]))) { this.buildDebug(); $('dbg').classList.remove('hidden'); } const el = $('conLog'); for (const l of lines) { const d = document.createElement('div'); d.textContent = l; if (isInput) d.className = 'in'; el.appendChild(d); } el.scrollTop = el.scrollHeight; },
-  focus() { G.uiFocus = this.conOpen || this.chatOpen || Menu.open || BuildMode.searching; if (G.uiFocus) { Input.keys = {}; Input.lDown = Input.rDown = false; } },
+  focus() { G.uiFocus = this.conOpen || this.chatOpen || Menu.open || BuildMode.searching || (SH.CITY_MODE && typeof CityUI !== 'undefined' && CityUI.open()); if (G.uiFocus) { Input.keys = {}; Input.lDown = Input.rDown = false; } },
   buildDebug() {
     if (this.dbgBuilt) return; this.dbgBuilt = true;
     const B = [['Civilian', 'spawn civ', 'green'], ['Crowd ×6', 'spawn civ 6', 'green'], ['Guard', 'spawn guard', 'blue'], ['Bandit', 'spawn bandit', 'red'], ['Knight', 'spawn knight', 'red'], ['Archer', 'spawn archer', 'red'], ['Battle Mage', 'spawn mage', 'red'], ['Bandits ×5', 'spawn bandit 5', 'red'], ['Battle 6v6', 'battle', ''], ['Weapon kit', 'kit weapons', ''], ['Armor kit', 'kit armor', ''], ['Loot rain', 'lootrain', ''], ['Heal me', 'heal', 'green'], ['Clear bodies', 'clear', ''], ['Kill NPCs', 'kill npcs', 'red'], ['Daytime', 'time 12', ''], ['Night', 'time 22', ''], ['Raid: basic', 'raid basic', 'warn'], ['Raid: hard', 'raid hard', 'warn'], ['Raid: brutal', 'raid brutal', 'red'], ['Raid: nightmare', 'raid nightmare', 'red'], ['Raid: insane', 'raid insane', 'danger'], ['Raid: off', 'raid off', ''], ['Weather: clear', 'weather clear', ''], ['Rain', 'weather rain', ''], ['Storm', 'weather storm', 'warn'], ['Delete all boats', 'boats clear', 'red'], ['Reveal map', 'map reveal', 'green'], ['Hide map', 'map hide', 'warn'], ['Snow', 'weather snow', ''], ['Snow storm', 'weather blizzard', 'warn'], ['Spring', 'season spring', 'green'], ['Summer', 'season summer', 'green'], ['Autumn', 'season autumn', 'warn'], ['Winter', 'season winter', 'blue'], ['Regrow forest', 'regrow', ''], ['Finish my sites', 'build', ''], ['Unflag me', 'unflag', ''], ['Save world', 'save', '']];
@@ -514,11 +514,12 @@ const UI = {
     document.querySelectorAll('#dbg .tabs span').forEach(t => t.onclick = () => { document.querySelectorAll('#dbg .tabs span').forEach(x => x.classList.toggle('on', x === t)); $('dbgSpawn').classList.toggle('hidden', t.dataset.tab !== 'spawn'); $('dbgItems').classList.toggle('hidden', t.dataset.tab !== 'items'); $('dbgPlayers').classList.toggle('hidden', t.dataset.tab !== 'players'); if (t.dataset.tab === 'players') send({ t: 'cmd', text: 'players' }); });
     $('dbgPlayers').onclick = e => { const b = e.target.closest('button[data-p]'); if (!b) return; const a = b.dataset.p, k = b.dataset.k; if (a === 'refresh') return send({ t: 'cmd', text: 'players' }); if ((a === 'ban' || a === 'kickp') && !b.dataset.sure) { const t0 = b.textContent; b.dataset.sure = 1; b.textContent = a === 'ban' ? 'Click again to ban' : 'Click again to kick'; setTimeout(() => { delete b.dataset.sure; b.textContent = t0; }, 3000); return; } send({ t: 'cmd', text: a + ' ' + k }); };
   },
-  toggleConsole(on) { this.conOpen = on === undefined ? !this.conOpen : on; $('console').classList.toggle('hidden', !this.conOpen); if (this.conOpen) { if (!$('conLog').children.length) this.conLines(['Sunder debug console. Enter the access code to unlock commands.']); setTimeout(() => $('conInput').focus(), 0); } else $('conInput').blur(); this.focus(); },
+  toggleConsole(on) { this.conOpen = on === undefined ? !this.conOpen : on; $('console').classList.toggle('hidden', !this.conOpen); if (this.conOpen) { if (!$('conLog').children.length) this.conLines(['City debug console. Enter the access code to unlock commands.']); setTimeout(() => $('conInput').focus(), 0); } else $('conInput').blur(); this.focus(); },
   toggleChat(on) { this.chatOpen = on === undefined ? !this.chatOpen : on; $('chatInput').classList.toggle('hidden', !this.chatOpen); if (this.chatOpen) setTimeout(() => $('chatInput').focus(), 0); else { $('chatInput').value = ''; $('chatInput').blur(); } this.focus(); },
   toggleCraft(on) { this.toggleInv(on === undefined ? !G.invOpen : on); },
   /* F: open a fire, a loot list, or do the nearest thing */
   interactKey() {
+    if (SH.CITY_MODE) { const c = me(); if (c && (CarNet.mine || (c.state === 'active' && CarNet.nearest(c.pos.x, c.pos.z, 6)))) { Net.queued.use = 1; return; } }
     { const c = me(), F = c && Forts.standardNear(c.pos.x, c.pos.z, 2.4); if (F) return Forts.panel(F.id); }
     if (this.storeId) return this.closeStore();
     if (Lane.side) { if (Lane.portAt(me())) { send({ t: 'lane', op: 'recall', via: 1 }); return; } }
@@ -748,6 +749,10 @@ function rayToSeg(ro, rd, a, b, out) { // closest approach of the ray to segment
   out.copy(a).addScaledVector(_ab, u); _ap.copy(ro).addScaledVector(rd, t); return [_ap.distanceTo(out), t];
 }
 function mouseWorld() {
+  if (MouseLook.on) { const p = mouseWorld0(); if (Aim.hover) return p; const c = me(); const d = _mlv.set(0, 0, -1).applyQuaternion(camera.quaternion); if (c) return _aimP.set(c.pos.x + d.x * 8, (c.gyS || 0) + 1, c.pos.z + d.z * 8); return p; }
+  return mouseWorld0();
+}
+function mouseWorld0() {
   ndc.set(Input.mx / innerWidth * 2 - 1, -(Input.my / innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera); Aim.hover = null;
   const ro = raycaster.ray.origin, rd = raycaster.ray.direction;
   if (!rd || !Number.isFinite(rd.x + rd.y + rd.z) || rd.lengthSq() < 0.5 || !ro || !Number.isFinite(ro.x + ro.y + ro.z)) return raycaster.ray.intersectPlane(aimPlane, _aimP) || _aimP;
@@ -766,24 +771,46 @@ function mouseWorld() {
   let prev = 0; for (let t = 1; t < 260; t += 0.8) { const x = ro.x + rd.x * t, y = ro.y + rd.y * t, z = ro.z + rd.z * t; if (y <= GH(x, z)) { let lo = prev, hi = t; for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (ro.y + rd.y * m <= GH(ro.x + rd.x * m, ro.z + rd.z * m)) hi = m; else lo = m; } _aimP.set(ro.x + rd.x * hi, 0, ro.z + rd.z * hi); _aimP.y = GH(_aimP.x, _aimP.z); return _aimP; } prev = t; }
   return raycaster.ray.intersectPlane(aimPlane, _aimP) || _aimP;
 }
-const CAM_OFF = new V3(0, 13.5, 8.6), _cam = new V3();
-const OTS_CAM = false;   // the over-the-shoulder zoom is switched off for now
+const CAM_OFF = new V3(0, 13.5, 8.6), _cam = new V3(), _mlv = new V3();
+/* close in (over the shoulder or first person) the mouse turns the view: the pointer is locked and the aim goes through the
+   middle of the screen; out overhead it is the free pointer again */
+const MouseLook = {
+  on: false, wanted: false,
+  want(w) {
+    this.wanted = w; this.on = document.pointerLockElement === renderer.domElement;
+    if (!w && this.on) document.exitPointerLock();
+  },
+  move(dx, dy) { this.lastT = performance.now(); G.camYaw = (G.camYaw || 0) - dx * 0.0026 * (Settings.d.sens || 1); G.camPitch = clamp((G.camPitch || 0) + dy * 0.0022 * (Settings.d.sens || 1), -1.1, 0.95); }
+};
+renderer.domElement.addEventListener('mousedown', () => { if (MouseLook.wanted && !MouseLook.on && !G.uiFocus && !G.invOpen) { try { renderer.domElement.requestPointerLock(); } catch (e) { } } });
+addEventListener('mousemove', e => { if (document.pointerLockElement === renderer.domElement) { MouseLook.move(e.movementX || 0, e.movementY || 0); Input.mx = innerWidth / 2; Input.my = innerHeight / 2; } });
+const OTS_CAM = true;    // City: the wheel zooms from overhead, down behind your shoulder, and on into your own eyes
 function updateCamera(dt) {
   const c = me(); const t = _cam.set(0, 0, 0);
-  if (c) { t.copy(c.state === 'active' || c.state === 'getup' ? c.pos : c.joints.pelvis).setY(c.state === 'active' || c.state === 'getup' ? (c.gyS ?? c.groundY ?? 0) : c.joints.pelvis.y - 0.6); if (c.alive && c.state === 'active') { t.x += clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5); t.z += clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5); } }
+  if (c) { t.copy(c.state === 'active' || c.state === 'getup' ? c.pos : c.joints.pelvis).setY(c.state === 'active' || c.state === 'getup' ? (c.gyS ?? c.groundY ?? 0) : c.joints.pelvis.y - 0.6); if (c.alive && c.state === 'active' && !(SH.CITY_MODE && CarNet.mine)) { t.x += clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5); t.z += clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5); } else if (SH.CITY_MODE && CarNet.mine && CarNet.mine.s && G.zoom >= 0.5) { const s = CarNet.mine.s; t.x += clamp(s.vx * 0.35, -6, 6); t.z += clamp(s.vz * 0.35, -6, 6); } }
   /* the wheel zooms from high above all the way down behind your shoulder: past the closest top-down view the camera swings down and in
      (u goes 0..1), ending a little behind and to the right of you, looking the way the view faces. There, pushing the mouse to a side of the screen turns the view. */
-  G.zoom = clamp(G.zoom + Input.wheel * (G.zoom < 0.5 ? 0.05 : 0.08), OTS_CAM ? 0.06 : 0.5, G.zoomMax || 1.8); { const mc = c && c.mountC, de = Net.deck && Net.chars.get(Net.deck.id), ship = (mc && mc.sp === 'galleon') || (de && de.c.sp === 'galleon') ? 3.2 : mc && SH.BOATS[mc.sp] ? 3.2 : 3.2; G.zoomMax = ship; if (G.zoom > ship) G.zoom += (ship - G.zoom) * 0.06; } const u = G.zoom < 0.5 ? ease((0.5 - G.zoom) / 0.44) : 0; G.camU = u; NEAR_R = 55 + 30 * u; if (c && c.tag && c.tag.material) c.tag.material.opacity = 1 - u;   // your own name fades out as the camera comes in behind you
-  if (c && c.alive && c.state === 'active' && u > 0) { t.x -= clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5) * u; t.z -= clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5) * u; }
+  G.zoom = clamp(G.zoom + Input.wheel * (G.zoom < 0.5 ? 0.05 : 0.08), OTS_CAM ? 0 : 0.5, G.zoomMax || 1.8); { const mc = c && c.mountC, de = Net.deck && Net.chars.get(Net.deck.id), ship = (mc && mc.sp === 'galleon') || (de && de.c.sp === 'galleon') ? 3.2 : mc && SH.BOATS[mc.sp] ? 3.2 : 3.2; G.zoomMax = ship; if (G.zoom > ship) G.zoom += (ship - G.zoom) * 0.06; } const u = G.zoom < 0.5 ? ease((0.5 - G.zoom) / 0.34) : 0, fp = G.zoom < 0.12 ? ease((0.12 - G.zoom) / 0.1) : 0; G.camU = u; G.camFP = fp; MouseLook.want(u > 0.5); NEAR_R = 55 + 30 * u; if (c && c.tag && c.tag.material) c.tag.material.opacity = 1 - u;   // your own name fades out as the camera comes in behind you
+  if (c && c.alive && c.state === 'active' && u > 0 && !(SH.CITY_MODE && CarNet.mine)) { t.x -= clamp((c.aim.x - c.pos.x) * 0.18, -2.5, 2.5) * u; t.z -= clamp((c.aim.z - c.pos.z) * 0.18, -2.5, 2.5) * u; }
   G.camTarget.lerp(t, 1 - Math.exp(-dt * (6 + 8 * u)));
-  if (u > 0.5 && !G.uiFocus && !G.invOpen && !Build.type && document.hasFocus()) { const nx = Input.mx / innerWidth; if (nx < 0.16) G.camYaw = (G.camYaw || 0) + (0.16 - nx) / 0.16 * 2.4 * dt * u; else if (nx > 0.84) G.camYaw = (G.camYaw || 0) - (nx - 0.84) / 0.16 * 2.4 * dt * u; }
+  if (u > 0.5 && !MouseLook.on && !G.uiFocus && !G.invOpen && !Build.type && document.hasFocus()) { const nx = Input.mx / innerWidth; if (nx < 0.16) G.camYaw = (G.camYaw || 0) + (0.16 - nx) / 0.16 * 2.4 * dt * u; else if (nx > 0.84) G.camYaw = (G.camYaw || 0) - (nx - 0.84) / 0.16 * 2.4 * dt * u; }
+  // driving: unless you've looked round with the mouse in the last moment, the view swings round behind the car
+  const inCar = SH.CITY_MODE && CarNet.mine && CarNet.views.get(CarNet.mine.id);
+  if (inCar && u > 0.3 && performance.now() - (MouseLook.lastT || 0) > 1400) { const want = inCar.yaw + Math.PI, sp0 = Math.abs(inCar.sp || 0); let d = want - (G.camYaw || 0); d = Math.atan2(Math.sin(d), Math.cos(d)); G.camYaw = (G.camYaw || 0) + d * Math.min(1, dt * (0.8 + sp0 * 0.15)); G.camPitch = (G.camPitch || 0) + ((fp > 0.5 ? 0 : 0.2) - (G.camPitch || 0)) * Math.min(1, dt * 2); }
   const cy = G.camYaw || 0, zz = Math.max(G.zoom, 0.5), sn = Math.sin(cy), cs = Math.cos(cy), T = G.camTarget;
   const tx = T.x + sn * CAM_OFF.z * zz, ty = T.y + CAM_OFF.y * zz, tz = T.z + cs * CAM_OFF.z * zz;   // the top-down seat
-  const sx = T.x + sn * 2.7 + cs * 0.55, sy = T.y + 1.75, sz = T.z + cs * 2.7 - sn * 0.55;   // the seat behind your right shoulder
+  // behind your right shoulder, tilted up or down with the mouse; then your own eyes
+  const pt = G.camPitch || 0, cp = Math.cos(pt), sp = Math.sin(pt), sh = inCar ? 0 : 0.5, px = T.x + cs * sh, py = T.y + (inCar ? 2.1 : 1.6), pz = T.z - sn * sh;
+  let back = inCar ? 3.2 + inCar.T.l : 2.8; if (u > 0.3 && typeof CityView !== 'undefined' && CityView.world) { const f = CityView.world.ray(px, py, pz, px + sn * back * cp, py + back * sp, pz + cs * back * cp); if (f < 1) back = Math.max(0.35, back * f - 0.25); }   // walls behind you pull the camera in
+  let sx = px + sn * back * cp, sy = py + back * sp, sz = pz + cs * back * cp;
+  if (fp > 0 && c) { const F = c.joints.face || c.joints.headTop; if (F) { sx += (F.x - sn * 0.08 - sx) * fp; sy += (F.y + 0.04 - sy) * fp; sz += (F.z - cs * 0.08 - sz) * fp; } }
   camera.position.set(tx + (sx - tx) * u, ty + (sy - ty) * u, tz + (sz - tz) * u);
+  if (c && c.segs && c.segs.head) c.segs.head.visible = fp < 0.6;   // in first person your own head would fill the view
   if (u > 0) camera.position.y = Math.max(camera.position.y, GH(camera.position.x, camera.position.z) + 0.45);
   if (G.shake > 0) { camera.position.x += rand(-1, 1) * G.shake * 0.5; camera.position.y += rand(-1, 1) * G.shake * 0.3; camera.position.z += rand(-1, 1) * G.shake * 0.5; G.shake = Math.max(0, G.shake - dt * 1.8); }
-  camera.lookAt(T.x - sn * 6 * u, T.y + 0.6 + 0.75 * u, T.z - cs * 6 * u); aimPlane.constant = -(G.camTarget.y + 1.05);
+  if (u > 0.5) { const P = camera.position; camera.lookAt(P.x - sn * cp * 10, P.y - sp * 10, P.z - cs * cp * 10); }
+  else camera.lookAt(T.x - sn * 6 * u, T.y + 0.6 + 0.75 * u, T.z - cs * 6 * u);
+  if (typeof CUT !== 'undefined') CUT.on(u < 0.3); aimPlane.constant = -(G.camTarget.y + 1.05);
   // the compass: a faint strip under the clock; north is up the map (-z)
   { const el = Compass.el || (Compass.el = document.getElementById('compass')); if (el) { const head = -cy; for (const m of Compass.marks) { let d = m.a - head; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; const on = Math.abs(d) < 1.25; m.el.style.display = on ? '' : 'none'; if (on) { m.el.style.left = (50 + d / 1.25 * 50) + '%'; m.el.style.opacity = String(Math.min(1, (1.25 - Math.abs(d)) * 2.2)); } } } }
 }
@@ -794,6 +821,11 @@ function fmtTime(h) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); 
 /* prompts for doors, beds, animals and riding (null = fall through to the usual item/plant/site prompts) */
 function interactPrompt(c, y) {
   UI.bedNear = null;
+  if (SH.CITY_MODE) {
+    if (CarNet.mine) return CarNet.mine.seat === 0 ? '<kbd>W</kbd> <kbd>S</kbd> drive · <kbd>A</kbd> <kbd>D</kbd> steer · <kbd>Space</kbd> handbrake · <kbd>E</kbd> horn · <kbd>F</kbd> get out' : '<kbd>F</kbd> Get out';
+    { const it = cityInteraction(c); if (it) return `<kbd>E</kbd> ${it.label}`; }
+    if (c.state === 'active' && !c.swimming) { const n = CarNet.nearest(c.pos.x, c.pos.z, 6); if (n) { const o = n.id && CarNet.cars.get(n.id), drv = o && o.buf.length && o.buf[o.buf.length - 1][6]; return drv === -1 ? '<kbd>F</kbd> Pull the driver out and take the car' : drv ? '<kbd>F</kbd> Get in (passenger)' : '<kbd>F</kbd> Get in and drive'; } }
+  }
   { const p = Portals.nearest(c.pos.x, c.pos.z, 1.8); if (p && !Net.mountId && c.state === 'active') return p.kind === 'down' ? `<kbd>F</kbd> Go down to level ${(p.mine || 1) + 1}: ${SH.MINE.names[(p.mine || 1) + 1]}` : p.kind === 'exit' ? (p.mine ? '<kbd>F</kbd> Climb back up to the surface' : '<kbd>F</kbd> Step through the portal back to the world') : `<kbd>F</kbd> Enter the portal (tier ${p.tier} arena)`; }
   { const sh = Structs.nearest(c.pos.x, c.pos.z, 2.4, s => s.built && s.type === 'mine_shaft'); if (sh && !Net.mountId && c.state === 'active') return '<kbd>F</kbd> Climb down into the mine'; }
   if (Net.mountId) {
@@ -952,7 +984,7 @@ function updateHUD(dt, h) {
   const fb = $('flagbox'); if (y.flag > 0) { fb.style.display = 'block'; fb.textContent = `⚑ Flagged criminal — ${Math.floor(y.flag / 60)}:${String(y.flag % 60).padStart(2, '0')}`; } else fb.style.display = 'none';
   Grave.hud(y); Forts.hud(); Towers.hud();
   $('carry').textContent = y.carry ? (y.carry.n > 1 ? `Carrying ${y.carry.n} logs · G drops one` : 'Carrying a log · G to drop') : '';
-  $('clock').textContent = fmtTime(h) + ' · ' + Weather.label() + (c && c.pos.x <= SH.DUN.x ? ' · ' + SH.hexRefAt(c.pos.x, c.pos.z) : '');
+  $('clock').textContent = SH.CITY_MODE ? fmtTime(h) + (Weather.k && Weather.k !== 'clear' ? ' · ' + ({ rain: 'Rain', storm: 'Storm', snow: 'Snow', blizzard: 'Snow storm' }[Weather.k] || '') : '') + (c ? ' · ' + whereAm(c.pos.x, c.pos.z) : '') : fmtTime(h) + ' · ' + Weather.label() + (c && c.pos.x <= SH.DUN.x ? ' · ' + SH.hexRefAt(c.pos.x, c.pos.z) : '');
   let pl = 0; for (const e of Net.chars.values()) if (e.look.kind === 'player' && e.c.alive) pl++;
   $('netinfo').textContent = `${Net.serverName} · ${pl} online${Net.admin ? ' · admin' : ''}`;
   // context prompt: E gathers and picks things up, F uses things
@@ -1018,7 +1050,7 @@ addEventListener('keydown', e => {
     case 'KeyM': if (Lane.side || Lane.in(me() && me().pos)) Lane.big = !Lane.big; else Social.toggleMap(); break;
     case 'KeyK': Level.toggle(); break;
     case 'Quote': if (!e.repeat) Pets.toggle(); break; case 'BracketLeft': if (!e.repeat) Pets.cmd('stay'); break; case 'BracketRight': if (!e.repeat) Pets.cmd('follow'); break; case 'Backslash': if (!e.repeat) Pets.cmd('attack'); break; case 'Semicolon': if (!e.repeat) Pets.cycle(); break;
-    case 'KeyO': Lane.toggle(); break;
+    case 'KeyO': if (!SH.CITY_MODE) Lane.toggle(); break;
     case 'KeyZ': Abil.use(Lane.side ? 5 : 0); break; case 'KeyX': Abil.use(Lane.side ? 6 : 1); break; case 'KeyT': if (!Lane.side) Abil.use(2); break; case 'KeyY': if (!Lane.side) Abil.use(3); break; case 'KeyU': if (!Lane.side) Abil.use(4); break;   // in the lane Z and X are the race's two abilities
     case 'KeyJ': Galaxy.toggle(true); break;
     case 'KeyR': if (y && y.dead) { if (!Lane.backAt) send({ t: 'respawn' }); } else if (Build.type) Build.turn(); else Net.rHold = 0.0001; break;
@@ -1026,7 +1058,7 @@ addEventListener('keydown', e => {
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': case 'Digit9': case 'Digit0': { const n = +e.code.slice(5) || 10; if (Lane.side) { if (n <= 5) Abil.use(n - 1); else Hotbar.use(n - 6); } else if (n <= 8) Hotbar.use(n - 1); break; }   // in the lane: abilities on 1 to 5, the first five hotbar slots on 6 to 0
     case 'Minus': if (Lane.side) Hotbar.use(5); break; case 'Equal': if (Lane.side) Hotbar.use(6); break;
     case 'KeyF': if (Build.type && Build.flipSide()) break; if (!G.invOpen && !e.repeat) { if (Social.menuFor) Social.closeMenu(); else if (UI.storeId) UI.closeStore(); else if (!Social.fDown()) UI.interactKey(); } break;
-    case 'KeyE': if (!G.invOpen && !e.repeat) UI.gatherKey(); break;
+    case 'KeyE': if (SH.CITY_MODE && CarNet.mine) { if (!e.repeat) { Net.queued.horn = 1; if (typeof CityAudio !== 'undefined') CityAudio.horn(me().pos, true); } break; } if (!G.invOpen && !e.repeat) UI.gatherKey(); break;
     case 'Space': e.preventDefault(); if (!G.invOpen) tryJump(); break;
     case 'KeyG': if (!G.invOpen) queueAction('drop', e.shiftKey ? 'all' : 1); break;
     case 'KeyQ': if (!G.invOpen) { queueAction('feint', 1); const c = me(); if (c && c.combat.st === 'windup') { c.combat.st = 'recover'; c.combat.t = 0; c.combat.dur = 0.16; Net.localAtk = 0; } } break;
@@ -1121,7 +1153,7 @@ const PerfTest = {
   start() {
     if (this.on) return; this.P = this.phases(); this.on = true; this.i = 0; this.out = []; this.acc = null; this.qs = []; this.mark = $('conLog').children.length;
     try { const gl = renderer.getContext(); this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); } catch (e) { this.ext = null; }
-    const m = me(); UI.conLines([`Sunder ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : '?'} perf test, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC, at ${m ? Math.round(m.pos.x) + ',' + Math.round(m.pos.z) : '?'}`, `Stand still for about ${Math.round(this.P.length * 3)} seconds. The picture will flicker as things are switched off and on.`], true);
+    const m = me(); UI.conLines([`City ${typeof APP_VERSION !== 'undefined' ? APP_VERSION : '?'} perf test, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC, at ${m ? Math.round(m.pos.x) + ',' + Math.round(m.pos.z) : '?'}`, `Stand still for about ${Math.round(this.P.length * 3)} seconds. The picture will flicker as things are switched off and on.`], true);
     this.begin(performance.now());
   },
   begin(now) { const ph = this.P[this.i][1]; if (ph && ph.on) ph.on(); this.t0 = now; this.last = 0; this.acc = { n: 0, gap: 0, max: 0, parts: {}, gpu: 0, gn: 0, calls: 0, tris: 0, skip: 0 }; },
@@ -1190,7 +1222,7 @@ function frame(now) {
     G.time += dt; if (!G.uiFocus) updateDir(dt);
     stepSleep(dt); for (const e of Net.chars.values()) if (!e.asleep) for (const n of JOINTS) e.c.prevJ[n].copy(e.c.joints[n]);
     if (Net.rHold > 0) { if (Input.keys.KeyR && !G.uiFocus && !Build.type) { Net.rHold += dt; if (Net.rHold >= 1) { setArmedLocal(!Net.armed); Net.rHold = 0; } } else Net.rHold = 0; }
-    playerActions(); predict(dt); interpolate(); deckPlace(); Sea.ride(); Lag.mark('net');
+    if (SH.CITY_MODE) { CityKeys.tick(); Face.tick(dt); Bubbles.tick(); } playerActions(); predict(dt); interpolate(); if (SH.CITY_MODE) CarNet.frame(dt); deckPlace(); Sea.ride(); Lag.mark('net');
     for (const e of Net.chars.values()) if (!e.asleep) e.c.netUpdate(dt);
     acc += dt; let n = 0;
     while (acc >= RAG_H && n < 4) { for (const e of Net.chars.values()) if (e.c.rag && !e.c.gone && !e.asleep) e.c.rag.step(); for (const g of G.gibs) g.rag.step(); acc -= RAG_H; n++; }
@@ -1212,7 +1244,7 @@ function frame(now) {
       if (c.charging > 0.3 && c.weaponObj && Math.random() < 0.3) FXS.spawn(_sfx.copy(c.joints.haR).addScaledVector(c.bladeDir, c.reach * 0.9), rand(-0.3, 0.3), rand(0, 0.6), rand(-0.3, 0.3), 0xffe0a0, 0.25);
     }
     for (const g of G.gibs) g.sync(); Fish.update(dt); Lag.mark('bodies');
-    Weather.update(dt); h = applyDayNight(); Sea.update(); Grass.update(dt); if (SH.CITY_MODE) CityView.tick(dt); Structs.pulse(); Ways.tick(dt); Critters.update(dt); if (GFX.uSnow.value > 0.01 && (G.nsT = (G.nsT || 0) + dt) > 0.5) { G.nsT = 0; for (const e of Net.chars.values()) { const c = e.c; if (SH.BOATS[c.sp]) continue; if (c.root) GX.noSnow(c.root); else for (const k in c.segs) GX.noSnow(c.segs[k]); } } MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
+    Weather.update(dt); h = applyDayNight(); Sea.update(); Grass.update(dt); if (SH.CITY_MODE) { CityView.tick(dt); try { CityAudio.update(dt); } catch (e) { if (!CityAudio.err) { CityAudio.err = 1; console.warn('city audio', e); } } } Structs.pulse(); Ways.tick(dt); Critters.update(dt); if (GFX.uSnow.value > 0.01 && (G.nsT = (G.nsT || 0) + dt) > 0.5) { G.nsT = 0; for (const e of Net.chars.values()) { const c = e.c; if (SH.BOATS[c.sp]) continue; if (c.root) GX.noSnow(c.root); else for (const k in c.segs) GX.noSnow(c.segs[k]); } } MoonGlint.update(dt); Lights.update(); Lag.mark('lights');
   }
   flashT = Math.max(0, flashT - dt * 1.5); $('flash').style.opacity = flashT;
   updateCamera(dt); updateHUD(dt, h); Lag.mark('hud');

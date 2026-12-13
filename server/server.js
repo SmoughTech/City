@@ -93,8 +93,16 @@ function start(opts = {}) {
   /* tree seeds, saplings and stumps */
   const SEED_OF = { oak: 'acorn', pine: 'pine_cone', birch: 'birch_seed' }, GROW = 1200, STUMP_HP = 6, GROWING = new Set();
   const grownSize = type => type === 'pine' ? [6 + Math.random() * 4, 0.2 + Math.random() * 0.1] : type === 'oak' ? [5 + Math.random() * 3, 0.24 + Math.random() * 0.1] : [5 + Math.random() * 3.5, 0.15 + Math.random() * 0.1];
-  let CITYB = [];   // the city's walls, railings and street furniture (Sunder boxes)
+  let CITYB = [], CARS = null, ECON = null, TALK = null;   // the city's walls, railings and street furniture (Sunder boxes)
   function addTownColliders() { for (const T of [TOWN].concat(FORTS)) for (const b of T.boxes) gridAdd(Object.assign({ ob: 'box' }, b)); CITYB = S.cityBoxes().map(b => Object.assign({ ob: 'box' }, b)); for (const b of CITYB) gridAdd(b); }
+  // the city's cars (traffic, parked, driven): built once the city exists
+  function setupCars() {
+    if (!S.CITY_MODE || CARS) return;
+    CARS = require('./cars.js').Cars({ S, C: S.city(), W, ev, rand: Math.random, charsNear, hurt, spawnCitizen: (x, z) => makeCitizen(x, z),
+      msg: (c, t) => c.msg && c.msg(t, 'info', 'car'), boxOff: i => { if (CITYB[i]) { CITYB[i].off = true; NAV.dirty = true; } } });
+    TALK = require('./talk.js').Talk({ C: S.city(), W, ev, rand: Math.random, log, ai: opts.ai, send: (c, o) => { if (c.client && c.client.ws) send(c.client, o); } });
+    ECON = require('./economy.js').Economy({ C: S.city(), W, ev, rand: Math.random, charsNear, send: (c, o) => { if (c.client && c.client.ws) send(c.client, o); } });
+  }
   function boxPush(o, px, pz, R) { const cx = clamp(px, o.x0, o.x1), cz = clamp(pz, o.z0, o.z1); const dx = px - cx, dz = pz - cz, d2 = dx * dx + dz * dz; if (d2 >= R * R) return null; if (d2 > 1e-8) { const d = Math.sqrt(d2); return [cx + dx / d * R, cz + dz / d * R]; } const l = px - o.x0, r = o.x1 - px, f = pz - o.z0, b = o.z1 - pz, m = Math.min(l, r, f, b); return m === l ? [o.x0 - R, pz] : m === r ? [o.x1 + R, pz] : m === f ? [px, o.z0 - R] : [px, o.z1 + R]; }
   function near(x, z, r, fn) { const x0 = Math.floor((x - r) / GC), x1 = Math.floor((x + r) / GC), z0 = Math.floor((z - r) / GC), z1 = Math.floor((z + r) / GC); for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const a = grid.get((gx + 1000) * 4096 + (gz + 1000)); if (a) for (const o of a) fn(o); } }
   const ev = e => { W.events.push(e); };
@@ -126,7 +134,7 @@ function start(opts = {}) {
       const g = S.genMass(W.seed); for (const t of g.trees) addTree(Object.assign(t, { id: newId(), st: 'stand' })); for (const r of g.rocks) addRock(Object.assign(r, { id: newId() }));
       for (const it of g.items) spawnItem(it.type, it.x, 0.3, it.z, 0, 0, 0, null, true, true); for (const p of g.plants) { const q = { id: newId(), type: p.type, x: p.x, z: p.z, ripe: true, regrowAt: 0 }; W.plants.set(q.id, q); } CHI = null;
       W.rockGoal = (W.rockGoal || 0) + g.rocks.length; W.massV = 2; log(`the southern landmasses: ${g.trees.length} trees, ${g.rocks.length} rocks and ${g.plants.length} plants`); }
-    addTownColliders(); if (!S.CITY_MODE) { setupPirateFort(); setupFae(); setupCrab(); } W.pois = S.genPOIs(W.seed).map(p => Object.assign(p, { state: 'empty', bossId: 0, mobs: [], respawnAt: 0 }));
+    addTownColliders(); setupCars(); if (!S.CITY_MODE) { setupPirateFort(); setupFae(); setupCrab(); } W.pois = S.genPOIs(W.seed).map(p => Object.assign(p, { state: 'empty', bossId: 0, mobs: [], respawnAt: 0 }));
     for (const p of W.pois) { for (const t of [...W.trees.values()]) if (Math.hypot(t.x - p.x, t.z - p.z) < 9) W.trees.delete(t.id); for (const r of [...W.rocks.values()]) if (Math.hypot(r.x - p.x, r.z - p.z) < 6) W.rocks.delete(r.id); }
     // clear anything left inside the walls by older worlds
     const walled = (x, z, pad) => S.settlementAt(x, z, pad) !== null;
@@ -165,7 +173,7 @@ function start(opts = {}) {
     st.ob = 'struct'; st.r = B.r; W.structs.set(st.id, st); if (st.ship) return st; gridAdd(st); if (st.built) addPieceBoxes(st); return st;
   }
   function addPieceBoxes(st) { st.boxes = S.pieceBoxes(st.type, st.x, st.z, st.rot, st.y || 0, st.fd || 0, st).map(b => Object.assign({ ob: 'box', sid: st.id }, b)); for (const b of st.boxes) gridAdd(b); }
-  function boxLive(o) { if (!o.sid) return true; const st = W.structs.get(o.sid); return !!(st && st.built && st.boxes && st.boxes.includes(o) && !(o.door && st.open)); }
+  function boxLive(o) { if (o.off) return false; if (!o.sid) return true; const st = W.structs.get(o.sid); return !!(st && st.built && st.boxes && st.boxes.includes(o) && !(o.door && st.open)); }
   const isPiece = st => !!(BUILDS[st.type] && (BUILDS[st.type].piece || st.type === 'bed'));
   function structOut(st) { return { xp: st.type === 'death_totem' ? st.xp || 0 : undefined, tn: st.town ? 1 : undefined, xi: st.xi && st.xi.length ? st.xi : undefined, way: st.way || undefined, wkey: st.wkey || undefined, wname: st.wname || undefined, bank: st.bank > 0 ? Math.round(st.bank) : undefined, user: st.user || undefined, lv: st.lv || undefined, ly: st.ly != null ? st.ly : undefined, ship: st.ship ? st.shipId || -1 : undefined, lvl: st.ship ? st.lvl : undefined, lx: st.ship ? st.lx : undefined, lz: st.ship ? st.lz : undefined, lrot: st.ship ? st.lrot : undefined, bend: st.bend || undefined, haul: st.puller || undefined, frame: st.frame || undefined, steps: st.steps || undefined, ins: st.ins || undefined, gname: st.type === 'guildstone' && st.guild && W.guilds[st.guild] ? W.guilds[st.guild].name : undefined, og: st.owner && BUILDS[st.type] && BUILDS[st.type].store ? guildName(st.owner) : undefined, log: st.log || undefined, orders: st.orders && st.orders.length ? st.orders.map(o => [o.rid, r2(Math.min(1, o.prog / o.need)), o.owner, o.wood || '']) : undefined, done: st.done && st.done.length ? st.done.map(d => [d.owner, d.id, d.n]) : undefined, burn: st.burnUntil > W.clock ? 1 : undefined, hp: st.hp != null ? Math.max(0, Math.round(st.hp)) : undefined, mhp: st.hp != null ? structMaxHp(st) : undefined, bh: st.type === 'bed' ? bedHolder(st) : undefined, id: st.id, type: st.type, x: r2(st.x), y: r2(st.y || 0), z: r2(st.z), rot: r2(st.rot), built: st.built ? 1 : 0, have: st.have, fuel: Math.round(st.fuel), slots: st.slots.map(sl => ({ id: sl.id, n: sl.n || 1, t: r2(sl.t), out: sl.out || null })), owner: st.owner, open: st.open ? 1 : 0, slot: st.slot, fd: st.fd || 0, pot: st.pot ? 1 : 0, crop: st.crop || null, g: r2(st.g || 0), wet: st.wetT > 0 ? 1 : 0, inv: st.inv || undefined, perm: st.perm || undefined, pop: st.settlers ? st.settlers.length : undefined, off: st.off ? 1 : undefined, shut: st.shut ? 1 : undefined, sw: st.type === 'settle_sign' ? st.sw || '' : undefined, hw: st.hw || undefined, hd: st.hd || undefined, style: st.style || undefined, rmat: st.rmat || undefined, tw: st.type === 'claim_tower' ? towerOut(st) : undefined, pen: S.PENS[st.type] && st.built ? penOut(st) : undefined }; }
   function plantOut(p) { return [p.id, p.type, p.x, p.z, p.ripe ? 1 : 0]; }
@@ -207,7 +215,7 @@ function start(opts = {}) {
   }
   function saveData(light) {
       return {
-        v: 1, tv: 2, hw: W.hw || undefined, seaV: W.seaV || 0, faeV: W.faeV || 0, westV: W.westV || 0, massV: W.massV || 0, nightN: W.nightN || 0, seasonOff: W.seasonOff || 0, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, bans: W.bans || undefined, accounts: W.accounts || {},
+        v: 1, tv: 2, wallets: W.wallets || {}, hw: W.hw || undefined, seaV: W.seaV || 0, faeV: W.faeV || 0, westV: W.westV || 0, massV: W.massV || 0, nightN: W.nightN || 0, seasonOff: W.seasonOff || 0, seed: W.seed, time: W.time, dayLen: W.dayLen, nextId: W.nextId, rockGoal: W.rockGoal || 0, progress: W.progress || {}, bans: W.bans || undefined, accounts: W.accounts || {},
         trees: light ? undefined : [...W.trees.values()].map(SV.trees),
         rocks: light ? undefined : [...W.rocks.values()].map(SV.rocks),
         items: [...W.items.values()].filter(i => !light || i.type === 'bag').map(SV.items),
@@ -243,7 +251,7 @@ function start(opts = {}) {
       }
       S.setTerrain(S.genTerrain(d.seed)); syncIsleFort(); terrainNav = null;
       W.hw = d.hw || null; if (W.hw) { const H = W.hw; H.ids = []; H.raid = null; H.backAt = 0; H.raidAt = 600; H.foes = {}; if (H.dead) H.again = 60; for (const k in H.mem || {}) H.mem[k].id = 0; }
-      W.seed = d.seed; W.seaV = d.seaV || 0; W.faeV = d.faeV || 0; W.westV = d.westV || 0; W.massV = d.massV || 0; W.nightN = d.nightN || 0; W.seasonOff = d.seasonOff || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {}; W.bans = d.bans && d.bans.accts ? d.bans : { accts: {}, ips: {} }; W.guilds = d.guilds || {}; GOF = null;
+      W.wallets = d.wallets || {}; W.seed = d.seed; W.seaV = d.seaV || 0; W.faeV = d.faeV || 0; W.westV = d.westV || 0; W.massV = d.massV || 0; W.nightN = d.nightN || 0; W.seasonOff = d.seasonOff || 0; W.time = d.time; W.dayLen = d.dayLen || 1200; W.nextId = d.nextId; W.rockGoal = d.rockGoal || 0; W.profiles = d.profiles || {}; W.progress = d.progress || {}; W.accounts = d.accounts || {}; W.bans = d.bans && d.bans.accts ? d.bans : { accts: {}, ips: {} }; W.guilds = d.guilds || {}; GOF = null;
       for (const t of d.trees) { if (t.grow) { t.grow.t0 = W.clock - (t.grow.dur - t.grow.left); delete t.grow.left; } addTree(t); if (t.grow) GROWING.add(t); } for (const r of d.rocks) addRock(r);
       for (const i of d.items) { const it = spawnItem(i.type, i.x, i.y, i.z, 0, 0, 0, i.id, true, true); it.ry = i.ry || 0; if (i.wood) it.wood = i.wood; if (i.ttl) it.exp = W.clock + i.ttl; if (i.wreck) { it.wreck = i.wreck; it.label = i.label; it.y = i.y; } if (i.tre) { it.tre = i.tre; it.chest = true; it.label = i.label; } if (i.ex) it.ex = i.ex; if (i.inv) { it.inv = i.inv; it.owner = i.owner; it.ownerName = i.ownerName; it.ownerFlagged = i.ownerFlagged; } if (i.type === 'bag') { it.life = BAG_LIFE; it.born = W.clock - (BAG_LIFE - Math.min(BAG_LIFE, i.left || BAG_LIFE)); if (it.tre) it.life = 1e9; } }
       if (d.plants) loadPlants(d.plants, true); else loadPlants(S.genWorld(W.seed).plants);
@@ -310,7 +318,7 @@ function start(opts = {}) {
     hasShield() { return !!(this.equip.off && /^shield/.test(this.equip.off) && this.hasHand('L') && !(this.wid && this.w.twoH)); }
     spend(n) { this.sta = Math.max(0, this.sta - n); this.staDelay = STA.delay; }
     armor() { const a = { head: 0, torso: 0, arms: 0, legs: 0 }; for (const s in this.equip) { const id = this.equip[s]; const d = id && ITEMS[id]; if (d && d.armor) { const kk = S.armorK(this.race, s); for (const k in d.armor) a[k] += d.armor[k] * kk; } } for (const k in a) a[k] = Math.min(0.85, a[k]); return a; }
-    lookOut() { return { sd: this.side || undefined, k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, pg: this.sp && this.pet && (this.pet.armor || this.pet.bags) ? [this.pet.armor || '', this.pet.bags || ''] : undefined, sex: this.sex || undefined, ag: this.ag != null && this.ag < 1 ? Math.round(this.ag * 20) / 20 : undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, vendor: this.vendor || undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined, guild: this.kind === 'player' ? guildName(this.name) : undefined }; }
+    lookOut() { return { sd: this.side || undefined, k: 'look', id: this.id, x: Math.round(this.x * 100) / 100, z: Math.round(this.z * 100) / 100, name: this.name, kind: this.kind, cz: this.citizen ? 1 : undefined, team: this.team, app: this.app, equip: this.equip, missing: [...this.missing], st: this.state, sp: this.sp || undefined, pg: this.sp && this.pet && (this.pet.armor || this.pet.bags) ? [this.pet.armor || '', this.pet.bags || ''] : undefined, sex: this.sex || undefined, ag: this.ag != null && this.ag < 1 ? Math.round(this.ag * 20) / 20 : undefined, owner: this.owner || undefined, job: this.settle ? this.settle.rec.job : undefined, comp: this.companion || undefined, recruit: this.ai instanceof TownCivAI ? 1 : undefined, jeweler: this.ai instanceof TownCivAI && this.ai.role.job === 'trader' ? 1 : undefined, vendor: this.vendor || undefined, home: this.settle ? this.settle.owner : undefined, boss: this.dunBoss ? 1 : undefined, guild: this.kind === 'player' ? guildName(this.name) : undefined }; }
     msg(text, cls, key) { if (!this.client) return; if (key) { const t = W.clock; if (this.lastMsg[key] && t - this.lastMsg[key] < 2) return; this.lastMsg[key] = t; } send(this.client, { t: 'msg', text, cls: cls || 'info' }); }
   }
   function lookChanged(c) { ev(c.lookOut()); c.youDirty = true; }
@@ -556,7 +564,7 @@ function start(opts = {}) {
   function applyRingHp(c) { const r = ringOf(c), hp = r && r.hp ? r.hp : 0; if ((c.ringHp || 0) === hp) return; c.maxHp += hp - (c.ringHp || 0); c.hp = Math.min(c.maxHp, c.hp + Math.max(0, hp - (c.ringHp || 0))); c.ringHp = hp; c.youDirty = true; }
   function innocent(t, a) { if (!a || a === t || a.side || t.side) return false; if (a.kind === 'player' && sameSide(a.name, t.kind === 'player' ? t.name : t.owner)) return false;   // nothing you do to your own party or guild makes you a criminal
     if (a.kind === 'player' && t.kind === 'player' && duelOn(a.name, t.name)) { duelTouch(a.name, t.name); return false; } if (t.sp) return !!(t.owner && a.kind === 'player' && a.name !== t.owner); if (t.team === 'bandit' || t.team === 'undead' || t.flagT > 0) return false; if (a.team === 'law' || a.team === 'bandit' || a.team === 'undead') return false; return true; }
-  function flag(c, why) { if (c.team === 'law' || c.team === 'bandit' || c.team === 'undead') return; const was = c.flagT > 0; c.flagT = 180 * (1 - Math.min(0.6, (c.mods && c.mods.flag) || 0)); c.youDirty = true; if (!was) { c.msg(`You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
+  function flag(c, why) { if (c.team === 'law' || c.team === 'bandit' || c.team === 'undead') return; const was = c.flagT > 0; c.flagT = 180 * (1 - Math.min(0.6, (c.mods && c.mods.flag) || 0)); c.youDirty = true; if (!was) { c.msg(S.CITY_MODE ? `Wanted (${why}). People will remember you for a while.` : `You are flagged as a criminal (${why}). Guards will attack you.`, 'bad'); ev({ k: 'flag', id: c.id, on: 1 }); } }
   const ownKind = (a, t) => !!a && a !== t && !a.client && !t.client && !a.companion && !t.companion && (a.team === 'undead' || a.team === 'bandit') && a.team === t.team;
   function hurt(t, a, o) {
     if (t.laneShop || (a && a !== t && a.side && a.side === t.side)) return 0;
@@ -647,11 +655,13 @@ function start(opts = {}) {
     if (t.kind === 'player') t.msg(`You lost your ${piece.replace(/L$/, ' (left)').replace(/R$/, ' (right)')}!`, 'bad');
   }
   function knockDown(t, dx, dz, f) {
+    if (t.car) return;
     if (t.state !== 'active' || t.sp) return; if (t.mods && t.mods.kdres && Math.random() < t.mods.kdres) { t.msg('You keep your feet!', 'good', 'kdres'); return; } if (t.mount) dismount(t, true); if (t.sleep) wake(t); t.state = 'kd'; t.stateT = rand(1.4, 2.4); t.c.st = 'idle'; t.kickT = -1; t.cower = false;
     t.vx = dx * f * 0.5; t.vz = dz * f * 0.5; dropCarry(t);
     ev({ k: 'down', t: t.id, dx: r2(dx), dz: r2(dz), f: r2(f) });
   }
   function die(t, killer, dx, dz, f) {
+    if (t.car && CARS) { const v = CARS.all.get(t.car); if (v) CARS.exitTo(t, v, true); else t.car = 0; }
     if (t.sp && t.pet && t.alive) petDrop(t);
     if (t.sp && t.wild && killer && killer.kind === 'player') huntLog.push({ x: t.x, z: t.z, t: W.clock });
     if (t.alive && fxFlag(t, 'undeath')) { t.fx = t.fx.filter(q => q.flag !== 'undeath'); recalc(t); t.hp = Math.max(1, t.maxHp / 3); t.bleed = 0; if (t.state === 'down' && !['legL', 'legR', 'shinL', 'shinR'].some(q => t.missing.has(q))) t.state = 'active'; t.youDirty = true; ev({ k: 'heal', id: t.id }); ev({ k: 'drink', id: t.id, col: 0x7a2a9a, big: 1 }); t.msg('Death refuses you! The Draught of Undeath is spent.', 'good'); return; }
@@ -1579,6 +1589,7 @@ function start(opts = {}) {
   const GATHER_K = new Set(['item', 'plant', 'clay', 'fill', 'plot', 'firefly', 'sand', 'way', 'wlog']);
   function useAction(c, cls) {
     if (c.swallowedBy) return;
+    if (cls === 'use' && CARS && CARS.use(c)) return;
     if (cls === 'gather' && !c.mount && c.state === 'active' && (!c.deck || !useTargets(c).some(T => T.k === 'item' || T.k === 'fish'))) {   // patch a damaged boat of yours with a plank
       for (const b of charsNear(c.x, c.z, 12)) { if (!isBoat(b) || !b.alive || b.hp >= b.maxHp || (isGalleon(b) ? hullDist(b, c.x, c.z) > 1.8 && !(c.deck && c.deck.id === b.id) : Math.hypot(b.x - c.x, b.z - c.z) > b.rad + 1.8) || (b.owner && !sameSide(b.owner, c.name))) continue;
         if (invCount(c, 'plank') < 1) { c.msg('You need a plank to patch the hull.', 'info', 'boat'); return; } invTake(c, 'plank', 1); c.youDirty = true; b.hp = Math.min(b.maxHp, b.hp + 45); ev({ k: 'thud', x: r2(b.x), z: r2(b.z) }); c.msg(`Hull patched: ${Math.round(b.hp / b.maxHp * 100)}%.`, 'good', 'boat'); return; } }
@@ -4203,6 +4214,25 @@ function start(opts = {}) {
      when there is trouble, cower, and get up again. */
   const CITIZENS = 200;
   class CityCivAI extends CivAI {
+    // sent somewhere for a reason (the queue at a hot dog cart): walk there, then stand and wait, facing `face`
+    onHit(a) { if (a && a.kind === 'player') { const h = this.c.hurtBy || (this.c.hurtBy = {}); h[a.name] = (h[a.name] || 0) + 1; } this.visit = null; super.onHit(a); }
+    divert(x, z, face, cb) { this.visit = { x, z, face, cb }; this.mode = 'visit'; this.t = 40; this.tx = x; this.tz = z; this.path = null; this.pathT = undefined; }
+    resume() { const was = this.visit; this.visit = null; if (was && (this.mode === 'visit' || this.mode === 'wait')) { this.mode = 'wander'; this.t = 25; const p = this.pickTarget(); this.tx = p.x; this.tz = p.z; this.path = null; this.pathT = undefined; } }
+    update(dt) {
+      const c = this.c;
+      if ((this.mode === 'visit' || this.mode === 'wait') && c.state === 'active') {
+        for (const f of W.fear) if (f.t > this.lastFear && Math.hypot(f.x - c.x, f.z - c.z) < f.r) { this.visit = null; this.fear(f.x, f.z); }
+        this.lastFear = W.clock; c.panic = false; c.cower = false;
+        if (this.visit) {
+          const V = this.visit, d = Math.hypot(V.x - c.x, V.z - c.z);
+          if (this.mode === 'visit') { this.t -= dt; if (d < 0.4) { this.mode = 'wait'; c.dx = c.dz = 0; if (V.cb) V.cb(c); } else if (this.t < 0) { this.resume(); } else pathSteer(c, this, V.x, V.z, 1.3); }
+          else { c.dx = c.dz = 0; if (V.face != null) c.faceYaw = V.face; if (d > 1.2) { this.mode = 'visit'; this.t = 20; } }
+          if (this.mode !== 'wait' && Math.hypot(c.dx, c.dz) > 0.3) c.faceYaw = Math.atan2(c.dx, c.dz);
+          return;
+        }
+      }
+      super.update(dt);
+    }
     pickTarget() {
       const c = this.c, C = S.city(); if (!C) return spawnPoint(c.x, c.z, 2, 8);
       for (let k = 0; k < 12; k++) {
@@ -4226,10 +4256,14 @@ function start(opts = {}) {
       if (!citizenSpot(x, z)) continue;
       // not right in front of a player
       let seen = false; for (const p of W.chars.values()) if (p.kind === 'player' && Math.hypot(p.x - x, p.z - z) < 25) seen = true; if (seen && W.clock > 30) continue;
-      const c = new Char({ kind: 'civ', name: pick(CITY_NAMES), team: 'civ', x, z, hp: 60, equip: S.randomOutfit(), yaw: rand(-3, 3) });
-      c.race = 'human'; c.app = { race: 'human', skin: pick(SKINS), hair: pick(HAIRS), hairStyle: randi(0, 2), beard: Math.random() < 0.15 }; c.armed = false; c.citizen = true; c.ai = new CityCivAI(c);
-      addChar(c); n++;
+      makeCitizen(x, z); n++;
     }
+  }
+  const CITY_FEM = new Set(['Ava', 'Carla', 'Elena', 'Grace', 'Imani', 'Kim', 'Maya', 'Olivia', 'Priya', 'Rosa', 'Tara', 'Vera', 'Xena', 'Zoe', 'Nora', 'June', 'Ines', 'Lena', 'Mei', 'Hana', 'Ruby']);
+  function makeCitizen(x, z) {
+    const c = new Char({ kind: 'civ', name: pick(CITY_NAMES), team: 'civ', x, z, hp: 60, equip: S.randomOutfit(), yaw: rand(-3, 3) });
+    c.race = 'human'; const fem = CITY_FEM.has(c.name); c.app = { race: 'human', skin: pick(SKINS), hair: pick(HAIRS), hairStyle: fem ? (Math.random() < 0.75 ? 1 : 0) : [0, 0, 0, 0, 1, 2][randi(0, 5)], beard: !fem && Math.random() < 0.22 }; c.armed = false; c.citizen = true; c.ai = new CityCivAI(c);
+    addChar(c); return c;
   }
   const CITY_NAMES = ['Ava', 'Ben', 'Carla', 'Dev', 'Elena', 'Frank', 'Grace', 'Hiro', 'Imani', 'Jake', 'Kim', 'Luis', 'Maya', 'Nate', 'Olivia', 'Priya', 'Quinn', 'Rosa', 'Sam', 'Tara', 'Umar', 'Vera', 'Wes', 'Xena', 'Yusuf', 'Zoe', 'Marco', 'Nora', 'Theo', 'June', 'Leo', 'Ines', 'Omar', 'Lena', 'Ray', 'Mei', 'Dante', 'Hana', 'Felix', 'Ruby'];
   function townPopulate() {
@@ -4424,6 +4458,7 @@ function start(opts = {}) {
   const laneQ = new Map(); let laneFound = null;
   function laneState(cl) { const q = laneQ.get(cl), f = laneFound && laneFound.list.includes(cl); send(cl, { t: 'lane', q: q ? 1 : 0, cls: q ? q.cls : '', n: laneQ.size, found: f ? Math.max(1, Math.ceil(laneFound.until - W.clock)) : 0, ok: q && q.ok ? 1 : 0, inMatch: cl.match ? 1 : 0, running: Match && !Match.over ? 1 : 0, players: Match ? Match.players.size : 0 }); }
   function laneOp(cl, m) {
+    if (S.CITY_MODE) return;   // no instances in the city
     const c = W.chars.get(cl.charId);
     if (m.op === 'queue') { if (cl.match) return; if (!c || !c.alive) return send(cl, { t: 'msg', text: 'You have to be alive to queue.', cls: 'info' }); laneQ.set(cl, { cls: S.CLASSES[m.cls] ? m.cls : (c.prog && c.prog.cls) || 'fighter', race: S.RACES[m.race] ? m.race : '', ok: false }); }
     else if (m.op === 'unqueue') { laneQ.delete(cl); if (laneFound) laneFound.list = laneFound.list.filter(q => q !== cl); }
@@ -4848,6 +4883,7 @@ function start(opts = {}) {
     return { g, gates, ent, mid: [Math.round(c), Math.round(c)], lights, cover, shape: { c, rx, rz, lobes, wob } };
   }
   function makeDungeon(tier, owner, back) {
+    if (S.CITY_MODE) return null;   // no instances in the city
     let slot = -1; for (let i = 0; i < DUN.slots; i++) if (![...dungeons.values()].some(d => d.slot === i)) { slot = i; break; } if (slot < 0) return null;
     const A = genArena(tier), g = A.g; let tw = 'none'; { let r = Math.random() * Object.values(S.TWISTS).reduce((a, q) => a + q.w, 0); for (const [k, q] of Object.entries(S.TWISTS)) { r -= q.w; if (r <= 0) { tw = k; break; } } }
     const d = { twist: tw, id: newId(), slot, tier, g, arena: A, x0: DUN.x + 40 + slot * DUN.slotW, z0: -DUN.n * DUN.tile / 2, boxes: [], mobs: [], made: W.clock, lastOcc: W.clock, owner: owner.name, back, done: false, wave: 0, waves: 3 + Math.ceil(tier / 2) + (tw === 'horde' ? 1 : 0), next: 0 };
@@ -4961,6 +4997,7 @@ function start(opts = {}) {
   }
   function mineHail(c, d) { c.msg(`Level ${d.depth}: ${S.MINE.names[d.depth] || 'the deep'}. ${Object.keys(S.MINE.ores[d.depth] || {}).map(k => S.ORES[k].name).join(', ')} in the rock.${d.depth >= S.MINE.depth ? ' Something vast is burning down here.' : d.depth === S.MINE.depth - 1 ? ' The way down from here glows red. Nobody comes back from it.' : ''} The blue way leads back to the surface.`, d.depth >= 5 ? 'bad' : 'info'); }
   function mineEnter(c, st) {
+    if (S.CITY_MODE) return;
     if (c.mount) return c.msg('Get down first.', 'info'); let d = st.mine && dungeons.get(st.mine);
     if (!d && st.mineAt > Date.now()) return c.msg(`The shaft is shut while the deep settles. It opens again in ${Math.ceil((st.mineAt - Date.now()) / 60000)} min.`, 'info', 'mine');
     if (!d) { const b = spawnPoint(st.x, st.z, st.r + 0.8, st.r + 2.2) || { x: st.x + 2, z: st.z }; d = makeMine(1, c, { x: b.x, z: b.z }); if (!d) return c.msg('The shaft is blocked for now (too many dungeons are open). Try again shortly.', 'info'); st.mine = d.id; }
@@ -5091,12 +5128,17 @@ function start(opts = {}) {
     if (m.t === 'lane') { if (cl.joined) laneOp(cl, m); return; }
     if (m.t === 'mspend') { if (cl.match) mobaSpend(cl, m.i | 0); return; }
     if (m.t === 'abil') { const c = W.chars.get(cl.charId); if (c && c.prog && [0, 1, 2, 3, 4, 5, 6].includes(m.slot) && (m.slot < 5 || c.moba)) useAbility(c, m.slot); return; }
+    if (m.t === 'talk') { const c = W.chars.get(cl.charId); if (!c || !TALK) return;
+      if (m.op === 'open') TALK.open(c, m.id | 0); else if (m.op === 'say') TALK.say(c, m.text); else if (m.op === 'typing') TALK.typing(c); else if (m.op === 'bye') TALK.close(c); return; }
+    if (m.t === 'city') { const c = W.chars.get(cl.charId); if (!c || !ECON) return;
+      if (m.op === 'atm') ECON.atm(c, m.dir === 'dep' ? 'dep' : 'wd', m.amt); else if (m.op === 'work') ECON.work(c); else if (m.op === 'buy') ECON.buy(c); else if (m.op === 'phone') { c.phone = !!m.on; } return; }
     if (m.t === 'in') {
       const I = c.inp; if (Number.isFinite(m.seq) && m.seq <= I.seq && I.seq - m.seq < 60) return; I.mx = clamp(+m.mx || 0, -1, 1); I.mz = clamp(+m.mz || 0, -1, 1); I.run = !!m.run; I.dv = m.dv > 0 ? 1 : m.dv < 0 ? -1 : 0; if (Number.isFinite(m.yaw)) I.yaw = m.yaw;
       I.blk = !!m.blk; I.bdir = DIRS.includes(m.bdir) ? m.bdir : I.bdir; if (Number.isFinite(m.seq)) I.seq = m.seq; I.fw = m.fw > 0 ? 1 : m.fw < 0 ? -1 : 0; I.steer = Number.isFinite(m.steer) ? m.steer : null;
       if (m.sail !== undefined && c.mount) { const b = W.chars.get(c.mount); if (b && isBoat(b) && b.rider === c.id && S.BOATS[b.sp].sails) b.sail = clamp(m.sail | 0, 0, 2); }
       c.crouch = !!m.crouch && c.state === 'active' && !c.mount && !c.sleep;
       if (m.kick && c.alive && c.state === 'active' && shoveBoat(c)) m.kick = 0;
+      if (c.car) { if (CARS) CARS.input(c, clamp(+m.th || 0, -1, 1), clamp(+m.st || 0, -1, 1), m.hb ? 1 : 0); if (m.horn && W.clock - (c.hornT || 0) > 0.25) { c.hornT = W.clock; ev({ k: 'horn', v: c.car }); } m.jump = 0; m.roll = 0; m.kick = 0; m.atk = 0; m.arm = undefined; I.mx = I.mz = 0; }
       if (c.mount) { m.jump = 0; m.roll = 0; m.kick = 0; } if (c.deck) { if (m.jump && c.state === 'active' && c.frozenT <= 0) deckJump(c, +m.fx || 0, +m.fz || 0); m.jump = 0; m.roll = 0; }
       if (c.sleep && (Math.abs(I.mx) + Math.abs(I.mz) > 0.2 || m.atk || m.jump || m.roll)) { wake(c); m.jump = 0; m.roll = 0; }
       if (c.state === 'active' && c.frozenT <= 0) {
@@ -5402,7 +5444,7 @@ function start(opts = {}) {
       if (c.climb) { c.climb.t += dt; const u = Math.min(1, c.climb.t / c.climb.dur); const p = S.climbPath(c.climb, u); c.x = p.x; c.z = p.z; c.y = p.y; c.vx = c.vz = c.vy = 0; c.dx = c.dz = 0; if (u >= 1 || c.state !== 'active') { const cl = c.climb, sh = cl.ship && W.chars.get(cl.ship); c.climb = null; c.gy = S.supportAt(c.x, c.z, c.y, standCands(c.x, c.z)); if (sh && sh.alive && u >= 1 && c.alive) deckBoard(c, sh, 0, cl.lx, cl.lz); } }
       if (c.rider) { const r = W.chars.get(c.rider); if (!r || r.mount !== c.id) { c.rider = 0; c.ride = null; } else if (c.state === 'active' && c.ride) { c.ride.cap = c.wagon ? WG.horseMul : 1; c.rideVel = isBoat(c) ? S.boatStep(c.ride, { steer: r.inp.steer, sail: c.sail, fw: r.inp.fw, run: r.inp.run }, dt, S.BOATS[c.sp]) : S.rideStep(c.ride, r.inp.mx, r.inp.mz, mountRun(c, r, dt), dt); c.yaw = c.faceYaw = c.ride.yaw; } }
       if (c.sleep) { const b = W.structs.get(c.sleep.bed); if (!b || !b.built) wake(c); else { c.x = b.x; c.z = b.z; c.vx = c.vz = 0; if (c.alive && c.hp < c.maxHp) { c.hp = Math.min(c.maxHp, c.hp + 1.5 * dt); if (tickN % 30 === 0) c.youDirty = true; } } }
-      moveChar(c, dt);
+      if (!c.car) moveChar(c, dt);
       if (c.roll) { c.roll.t += dt; if (c.roll.t >= ROLL.dur || c.state !== 'active') c.roll = null; }
       if (c.state === 'active' && c.frozenT <= 0 && !c.sp) updateCombat(c, dt);
       if (c.manaDelay > 0) c.manaDelay -= dt; else if (c.mana < MANA.max) c.mana = Math.min(MANA.max, c.mana + MANA.regen * (1 + ((ringOf(c) || NO_RING).mana || 0) + ((c.mods && c.mods.mana) || 0)) * dt);
@@ -5419,7 +5461,7 @@ function start(opts = {}) {
       if (c.buff) stepBuff(c, dt); if (c.kind === 'player' && !S.CITY_MODE) stepHunger(c, dt); stepFx(c); if (c.dash) stepDash(c, dt); if (c.grab) stepGrab(c, dt); if (c.hideUntil && !hidden(c) && c.hideUntil > 0) { c.hideUntil = 0; ev({ k: 'abil', id: c.id, a: 'unhide' }); }
       if (isBoat(c)) { c.swim = false; c.gy = c.y = S.WL; c.vy = 0; c.onGround = true; }
       else if (isSea(c)) { c.swim = false; c.vy = 0; c.onGround = true; }
-      else if (c.deck) { c.swim = false; c.vy = 0; c.onGround = true; }
+      else if (c.deck || c.car) { c.swim = false; c.vy = 0; c.onGround = true; }
       else if (c.sp && SPECIES[c.sp] && SPECIES[c.sp].fly && c.alive) { c.swim = false; c.vy = 0; c.onGround = true; c.gy = Math.max(S.terrainH(c.x, c.z), S.WL) + SPECIES[c.sp].fly + Math.sin(W.clock * 2 + c.id) * 0.25; c.y += (c.gy - c.y) * Math.min(1, dt * 3); }
       else if (!c.climb && !c.mount) {
         // over deep water you only start swimming once you come down to the surface: a leap or jump carries across
@@ -5455,7 +5497,7 @@ function start(opts = {}) {
       if (!c.alive && c.sp) { c.deadT += dt; if (c.deadT > 1.3) { const it = spawnItem(SPECIES[c.sp].carcass, c.x, 0.05, c.z, 0, 0, 0, undefined, true); it.ry = c.yaw; ev({ k: 'item', i: itemOut(it) }); removeChar(c); } continue; }
       if (!c.alive) { c.deadT += dt; if (c.deadT > 120 && !(c.client && W.chars.get(c.client.charId) === c)) removeChar(c); }
     }
-    pmark('chars'); stepCircles(TICK);
+    pmark('chars'); if (CARS) CARS.step(TICK, W.clock); if (TALK && tickN % 5 === 0) TALK.step(); if (ECON) { ECON.step(TICK); if (tickN % 15 === 0) for (const p of W.chars.values()) if (p.kind === 'player' && p.client && p.client.ws && p.moneyTold !== p.client) { p.moneyTold = p.client; ECON.tell(p); } } stepCircles(TICK);
     for (const c of W.chars.values()) if (c.heldBy) { const g = W.chars.get(c.heldBy); if (!g || !g.grab || g.grab.t !== c.id) { c.heldBy = 0; continue; } if (c.alive && c.state === 'active') { const fx = Math.sin(g.yaw), fz = Math.cos(g.yaw); c.x = g.x + fx * 0.62; c.z = g.z + fz * 0.62; c.vx = c.vz = 0; c.faceYaw = c.yaw = Math.atan2(g.x - c.x, g.z - c.z); c.c.st = c.c.st === 'block' ? 'idle' : c.c.st; } }
     stepDecks();
     for (const c of W.chars.values()) if (c.mount) { const h = W.chars.get(c.mount); if (!h || !h.alive || h.state !== 'active' || c.state !== 'active') { dismount(c, true); continue; } if (isBoat(h) && c.seat) { const [sx, sz] = seatPos(h, c.seat); c.x = sx; c.z = sz; } else { c.x = h.x; c.z = h.z; } c.y = h.y + (isBoat(h) ? S.boatDeckY(h.sp, 0) : 0); c.gy = c.y; c.vx = h.vx; c.vz = h.vz; }
@@ -5485,7 +5527,7 @@ function start(opts = {}) {
     const cc = c.c; const carry = c.carry ? (c.carry.type === 'log' ? 19 + c.carry.n : c.carry.n) : 0;
     const flags = (hidden(c) ? 1024 : 0) | (c.casting > 0 ? 512 : 0) | (c.flagT > 0 ? 1 : 0) | (c.cower ? 2 : 0) | (c.panic ? 4 : 0) | (c.crouch ? 8 : 0) | (c.armed ? 16 : 0) | (c.band ? 32 : 0) | (c.sleep || c.townBed ? 64 : 0) | (c.owner ? 128 : 0) | (c.swim ? 256 : 0) | (c.working ? (c.workKind === 2 ? 4096 : 2048) : 0) | (cc.hand === 'L' && c.offW ? 8192 : 0);
     return [c.id, r2(c.x), r2(c.z), r2(c.yaw), r2(c.vx), r2(c.vz), ST[c.state], CST[cc.st] || 0, DIRS.indexOf(cc.st === 'block' ? cc.bdir : cc.dir), r2(cc.dur ? (cc.t + (cc.st === 'windup' ? cc.charge : 0)) / cc.dur : 0), r2(cc.dur), DIRS.indexOf(cc.bdir), Math.max(0, Math.round(c.hp / c.maxHp * 100)), carry, flags, c.kickT >= 0 ? r2(c.kickT) : -1, r2(c.y),
-      c.drawing ? r2(Math.min(1, c.drawT / (((WEAPONS[c.equip.main] || {}).draw || 1) / (1 + ((ringOf(c) || NO_RING).draw || 0) + ((c.mods && c.mods.draw) || 0))))) : -1, (c.loaded ? 1 : 0) | (c.frozenT > 0 ? 2 : 0) | (c.burnT > 0 ? 4 : 0), r2(c.gy), c.climb ? r2(Math.min(1, c.climb.t / c.climb.dur)) : -1, c.roll ? r2(c.roll.t / ROLL.dur) : -1, c.mount || c.rider || 0, c.deck ? c.deck.id : 0, c.deck ? r2(c.deck.lx) : 0, c.deck ? r2(c.deck.lz) : 0, c.deck ? c.deck.lvl : 0, c.sail || 0];
+      c.drawing ? r2(Math.min(1, c.drawT / (((WEAPONS[c.equip.main] || {}).draw || 1) / (1 + ((ringOf(c) || NO_RING).draw || 0) + ((c.mods && c.mods.draw) || 0))))) : -1, (c.loaded ? 1 : 0) | (c.frozenT > 0 ? 2 : 0) | (c.burnT > 0 ? 4 : 0), r2(c.gy), c.climb ? r2(Math.min(1, c.climb.t / c.climb.dur)) : -1, c.roll ? r2(c.roll.t / ROLL.dur) : -1, c.mount || c.rider || 0, c.deck ? c.deck.id : 0, c.deck ? r2(c.deck.lx) : 0, c.deck ? r2(c.deck.lz) : 0, c.deck ? c.deck.lvl : 0, c.sail || 0, c.car ? c.car * 4 + c.seat : 0];
   }
   function snapshot() {
     const events = W.events; W.events = [];
@@ -5496,10 +5538,12 @@ function start(opts = {}) {
       const its = moving.filter(i => Math.abs(i.x - vx) < VIEW && Math.abs(i.z - vz) < VIEW).map(i => [i.id, r2(i.x), r2(i.y), r2(i.z)]);
       const [fr, lr] = fishSnap(vx, vz), cr = critters.size ? critSnap(vx, vz) : [];
       const msg = { t: 's', wt: Date.now() % 100000000, tm: r2(W.clock), c: rows, ack: me ? me.inp.seq : 0, sta: me ? Math.round(me.sta) : 0, mana: me ? Math.round(me.mana) : 0, band: me && me.band ? r2(me.band.t * (1 + ((me.mods && me.mods.band) || 0)) / BANDAGE.dur) : 0 }; if (its.length) msg.i = its; if (fr.length) msg.f = fr; if (cr.length) msg.cr = cr; if (lr.length) msg.ln = lr; if (events.length) msg.ev = events;
+      if (CARS) { if (!cl.carsK) { cl.carsK = new Set(); msg.pk = [...CARS.taken]; } const [vr, vi] = CARS.rows(vx, vz, VIEW + 20, cl.carsK); msg.v = vr; if (vi.length) msg.vi = vi; }
       msg.q = ++cl.sq; { const str = JSON.stringify(msg); if (cl.ws.readyState === 1) cl.ws.send(str); if (cl.ws2 && cl.ws2.readyState === 1 && cl.ws2.bufferedAmount < 262144) cl.ws2.send(str); }
       if (me && me.youDirty) { if (me.equip.quiver) quiverFix(me); send(cl, youOut(me)); }
     }
     for (const c of W.chars.values()) c.youDirty = false;
+    if (CARS) CARS.clean();
   }
 
   /* ---------------- boot ---------------- */
@@ -5531,6 +5575,7 @@ function start(opts = {}) {
     ws.on('close', () => {
       clients.delete(cl); if (cl.ws2) { try { cl.ws2.close(); } catch (e) { } cl.ws2 = null; } if (!cl.joined) return;
       const c = W.chars.get(cl.charId);
+      if (c && c.car && CARS) { const v = CARS.all.get(c.car); if (v) CARS.exitTo(c, v, true); else c.car = 0; }
       if (c && c.alive) { if (!cl.match) { W.profiles[cl.name] = { inv: c.inv, equip: c.equip, eqx: c.eqx, carry: c.carry, x: c.x, z: c.z, deck: deckSave(c), hp: Math.min(c.hp, c.maxHp - (c.ringHp || 0)), fed: c.fed, blood: c.blood || undefined }; saveCompanions(cl.name); } removeChar(c); }   // in a match the real character was put away on joining; the match character is simply dropped
       else if (c) c.client = null;
       broadcastMsg(`${cl.name} left`, 'info'); log(`${cl.name} left`); socialLeft(cl.name);
@@ -5544,7 +5589,7 @@ function start(opts = {}) {
   httpServer.on('error', e => { log('server error:', e.message); running = false; clearTimeout(loop); if (opts.onError) opts.onError(e); });
   httpServer.listen(port, () => { log(`${serverName} v${VERSION} listening on port ${port}`); if (opts.onListening) opts.onListening(); });
   function stop() { try { gcObs && gcObs.disconnect(); loopMon && loopMon.disable(); } catch (e) { } running = false; clearTimeout(loop); for (const cl of clients) { try { stashProfile(cl); if (cl.joined && !cl.match) saveCompanions(cl.name); } catch (e) { } } save(); for (const cl of clients) try { cl.ws.close(); } catch (e) { } wss.close(); httpServer.close(); }
-  return { stop, port, world: W, save, _debug: { tick, FORTS, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
+  return { get talk() { return TALK; }, stop, port, world: W, save, _debug: { cars: () => CARS, tick, FORTS, craft, lookChanged, packOn, quiverFix, invAdd, fireOp, sever, startRoll, startRoll, fortOp, stepFortAddons, shopOp, useAction: typeof useAction === 'function' ? useAction : null, takeItem, knockDown, townPopulate, stepPeddler, hwTrade, vendorOp, vendorOut, makeMine, mineEnter, usePortal, dungeons, portals, dunFree, petOp, petOf, petOut, animalUse, hostileTo, tryClimb, grabLog, dropCarry, dropAction, logWoods, spawnPlayer, deathTotem, mobaBarrel, towerRuin, laneOp, mobaBots, shopOp, mobaGain, mobaSpend, mobaWave, useAbility, damageTower, die, command, mobaJoin, mobaLeave, mobaEnd, match: () => Match, storeOp, plotUse, hwPickJob, hwFind, hwMembers, hwInv, hurt, stepWildlife, sleepIn, wake, shipFurniture, wallCross, hostileTo, TOWN, castSkill, stepWardens, hwRaidStep, findPath, losClear, navBuild, NAV, rangedRelease, speedFor, saveBegin, saveStep, damageStruct, worldHit, ignite, stepBurning, enhance, storeOp, invOp, invPut, packOff, stepIsleLife, stepTreasure, wayUse, wayGo, useTargets, deckJump, shipWreck, takeItem, rangedPress, invCount, useAbility, critters, critSpawn, setWeather, stepWeather, ev, structOut, signStatus, stepSigns, bedroomOf, stepSettlements, penOp, stepPens, sizeAnimal, spawnAnimal, die, hurt, stepFaeWild, shipByKey, deckBoard, galleonBoard, spawnSea, stepSea, seaBag, projs, fishes, lines, spawnSchool, stepFish, stepLines, castLine, spawnBoat, launchBoat, mountHorse, spawnItem, bedroomOf, addStruct, prof: () => { const o = {}; for (const k in PROF.sum) o[k] = [+(PROF.sum[k] / Math.max(1, PROF.n)).toFixed(2), +PROF.max[k].toFixed(1)]; o.ticks = PROF.n; o.slow = PROF.slow || 0; o.spikes = PROF.spikes || []; return o; }, profReset: () => { PROF.sum = {}; PROF.max = {}; PROF.n = 0; PROF.slow = 0; }, worldHit, towerOp, stepTowers, damageTower, claimBlocks, HEXES, CompanionAI, W_forts: () => W.forts, FORTS, fortOp, damagePost, stepForts, guardsAlive, guardRoles, freeAt, fireProj, makeDungeon, findPath, dungeons, portals, stepDungeons, NIGHT, gainXp, lvlOp, recalc, spawnNpc, hurt, stepZombies, lightNear, command, findPath, losClear, NAV, knockDown, fireProj, projs } };
 }
 
 module.exports = { start, VERSION };

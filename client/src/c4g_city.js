@@ -154,7 +154,7 @@ const CityView = {
     if (this.seed === seed && this.group) return;
     if (this.group) { scene.remove(this.group); this.group.traverse(o => o.geometry && o.geometry.dispose()); for (const b of this.cols || []) Col.removeBox(b); }
     this.seed = seed;
-    const C = this.city = SH.city() || CITY.gen(seed);
+    const C = this.city = SH.city() || CITY.gen(seed); this.world = CITY.world(C);   // (the camera keeps out of walls with its ray)
     // the city's walls and furniture block you on this side too (the server has the same boxes)
     this.cols = SH.cityBoxes().map(b => Col.addBox(b));
     const G = this.group = new THREE.Group(); G.name = 'city';
@@ -173,6 +173,12 @@ const CityView = {
     const roads = new MB(); roadMarks(roads); G.add(roads.mesh(MAT.solid, false));
     for (const b of C.buildings) { const c = chunk((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2); buildingMesh(c.s, c.g, b); }
     for (const p of C.props) { const c = chunk(p.x, p.z); propMesh(c.s, c.g, c.w, p); }
+    // parked cars get meshes of their own, and each remembers its stretch of them, so one can vanish when it drives off
+    C.cars.forEach((v, i) => {
+      const c = chunk(v.x, v.z), s0 = c.ps.p.length, g0 = c.pg.p.length;
+      carMesh(c.ps, c.pg, v.x, 0, v.z, v.yaw, v.t, CITY.CAR_COLORS[v.c]);
+      this.parked[i] = { c, s: [s0, c.ps.p.length], g: [g0, c.pg.p.length], x: v.x, z: v.z };
+    });
     waterworks(G);
     let tris = 0;
     for (const c of chunks.values()) {
@@ -198,14 +204,14 @@ const CityView = {
     const n = clamp(G.night || 0, 0, 1);
     GLOW.lamp.color.setRGB(0.25 + 2.2 * n, 0.24 + 2.0 * n, 0.2 + 1.5 * n); GLOW.pool.opacity = 0.32 * n; this.poolMesh.visible = n > 0.05;
     const c = me(); if (c) CUT.at(c.pos, camera.position);
-    if (typeof Net !== 'undefined' && Net.connected) this.signals(G.time || 0);
+    if (typeof Net !== 'undefined' && Net.connected) this.signals(performance.now() / 1000 + (Net.offset || 0));
   },
   // a parked car someone drove off: squash its triangles out of sight and stop it blocking
   hiddenParked: [],
   hideParked(i) {
     if (!this.hiddenParked.includes(i)) this.hiddenParked.push(i);
     const P = this.parked && this.parked[i]; if (!P) return;
-    const C = this.city.cars[i]; if (C) this.city.boxes[C.box].off = true;
+    const C = this.city.cars[i]; if (C) { this.city.boxes[C.box].off = true; const cb = this.cols && this.cols[C.box]; if (cb && !cb.off) { cb.off = true; Col.removeBox(cb); } }
     for (const [m, r] of [[P.c.psMesh, P.s], [P.c.pgMesh, P.g]]) {
       if (!m) continue;
       const a = m.geometry.attributes.position, arr = a.array;
@@ -810,7 +816,7 @@ const CUT = (() => {
     };
     return m;
   };
-  return { solid: make(MAT.solid), glass: make(MAT.glass), at(p, cam) { U.uCutP.value.set(p.x, p.y + 1.0, p.z); U.uCutC.value.copy(cam); } };
+  return { solid: make(MAT.solid), glass: make(MAT.glass), at(p, cam) { U.uCutP.value.set(p.x, p.y + 1.0, p.z); U.uCutC.value.copy(cam); }, on(v) { U.uCutOn.value = v ? 1 : 0; } };
 })();
 
 /* ---------- the ground round the city, the river, the harbour, ponds and pools ---------- */

@@ -364,7 +364,7 @@ function stuckAmmoModel(id, st) {
 }
 /* name tags size themselves to the text, so long names are never cut off; an optional second line (a guild) sits under the name */
 function makeTag(text, color, sub) {
-  const c = document.createElement('canvas'), x = c.getContext('2d'), F1 = '600 30px Georgia, serif', F2 = 'italic 600 22px Georgia, serif';
+  const c = document.createElement('canvas'), x = c.getContext('2d'), F1 = '600 30px Segoe UI,system-ui,sans-serif', F2 = 'italic 600 22px Segoe UI,system-ui,sans-serif';
   x.font = F1; let w = x.measureText(text).width; if (sub) { x.font = F2; w = Math.max(w, x.measureText(sub).width); }
   const W = Math.max(256, Math.ceil(w + 28)), H = sub ? 90 : 56; c.width = W; c.height = H;
   x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,.85)';
@@ -460,6 +460,7 @@ function applyRow(e, r, isMe) {
     return;
   }
   c.setHidden(!!(r[14] & 1024) || !!c.fow); c.sleeping = !!(r[14] & 64); if (!isMe) { c.swimming = !!(r[14] & 256); e.dk = r[23] ? { id: r[23], lx: r[24], lz: r[25] } : null; } { const me2 = r[22] ? Net.chars.get(r[22]) : null; c.mountC = me2 && me2.c.beast ? me2.c : me2 && me2.c.horse ? me2.c.horse : null; }
+  if (SH.CITY_MODE) { const cc = r[28] || 0; if (isMe) CarNet.setMine(cc); if (cc && CarNet.views.has(Math.floor(cc / 4))) { c.mountC = CarNet.seatOf(Math.floor(cc / 4), cc % 4); c.seat = cc % 4; } c.inCar = cc; }
   c.vel.set(r[4], 0, r[5]);
   if (!isMe || st !== 'active' || c.state !== 'active') { c.pos.set(r[1], 0, r[2]); }
   if (!isMe) { c.yaw = r[3]; c.faceYaw = r[3]; c.aim.set(r[1] + Math.sin(r[3]) * 6, 1.25 + (r[16] || 0), r[2] + Math.cos(r[3]) * 6); }
@@ -591,6 +592,17 @@ function predict(dt) {
   const yaw = Math.atan2(aim.x - c.pos.x, aim.z - c.pos.z);
   Net.inp = { dv: Net.swim ? Net.dv || 0 : 0, mx, mz, ax: +aim.x.toFixed(2), ay: +aim.y.toFixed(2), az: +aim.z.toFixed(2), aid: Aim.hover ? Aim.hover.id : 0, run: !!(K.ShiftLeft || K.ShiftRight), yaw, fw: G.uiFocus || G.invOpen ? 0 : (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), steer: Net.ride && !G.uiFocus && !G.invOpen && Math.hypot(aim.x - c.pos.x, aim.z - c.pos.z) > 2.5 ? +yaw.toFixed(3) : undefined, blk: !G.uiFocus && !G.invOpen && Input.rDown && !Build.type, bdir: Input.dir, crouch: !G.uiFocus && !!(K.ControlLeft || K.ControlRight) };
   if (Net.climb && (c.state !== 'active' || Net.you.st !== 'active')) { Net.climb = null; c.climbU = -1; }
+  if (SH.CITY_MODE && CarNet.mine) {
+    const s = CarNet.drive(dt, K);
+    if (s) {
+      Net.inp.mx = Net.inp.mz = 0; Net.inp.run = false; Net.inp.th = CarNet.mine.inp.th; Net.inp.st = CarNet.mine.inp.st; Net.inp.hb = CarNet.mine.inp.hb;
+      c.pos.set(s.x, 0, s.z); c.vel.set(0, 0, 0); const gy = s.y || 0; Net.localY = gy; Net.localVy = 0; c.airY = 0; c.groundY = gy; Net.ground = gy; Net.swim = false; c.swimming = false; c.climbU = -1; c.rollU = -1; Net.climb = null; Net.roll = null;
+      c.yaw = c.faceYaw = s.yaw; c.mountC = CarNet.views.has(CarNet.mine.id) ? CarNet.seatOf(CarNet.mine.id, CarNet.mine.seat) : null; c.seat = CarNet.mine.seat;
+      if (Net.inp) Net.inp.yaw = s.yaw;
+      Net.sendT += dt; if (Net.sendT >= 1 / 30) { Net.sendT = 0; const m = Object.assign({ t: 'in', seq: ++Net.seq }, Net.inp, Net.queued); Net.queued = {}; send(m); Net.hist.push({ t: performance.now(), seq: Net.seq, x: c.pos.x, z: c.pos.z }); if (Net.hist.length > 120) Net.hist.shift(); }
+      return;
+    }
+  } else if (Net.inp) { Net.inp.th = 0; Net.inp.st = 0; Net.inp.hb = 0; }
   const mountE = Net.mountId ? Net.chars.get(Net.mountId) : null;
   const BT = mountE && SH.BOATS[mountE.look.sp];
   if (BT && Net.ride && c.state === 'active' && Net.you.st === 'active') {   // steering a boat: it only goes where the water is deep enough for its hull
@@ -680,6 +692,7 @@ function deckPlace() {
   if (!Net.deck) return; const e = Net.chars.get(Net.deck.id), c = me(); if (!e || !c) return; const h = e.c, s = Math.sin(h.yaw), co = Math.cos(h.yaw); c.pos.set(h.pos.x + Net.deck.lx * co + Net.deck.lz * s, 0, h.pos.z - Net.deck.lx * s + Net.deck.lz * co); }
 function reconcile(row, ack) {
   const c = me(); if (!c) return;
+  if (CarNet.mine || row[28]) { Net.hist = []; return; }   // in a car: the car's own prediction places you
   if (Net.deck && row[23]) {   // on a deck: correct the place in the ship's frame
     const i = Net.hist.findIndex(h => h.seq === ack); if (i < 0) return; const h = Net.hist[i]; Net.hist.splice(0, i + 1); if (!h.dl) return;
     const ex = row[24] - h.dl[0], ez = row[25] - h.dl[1], err = Math.hypot(ex, ez); if (err > 1.5) { Net.deck.lx = row[24]; Net.deck.lz = row[25]; Net.hist = []; return; }
@@ -717,6 +730,12 @@ function onEvent(e) {
     case 'die': { const t = Net.chars.get(e.t); if (!t) { const L0 = Net.looks.get(e.t); if (L0) L0.st = 'dead'; break; } const c = t.c; if (c.beast) { if (e.dx || e.dz) c.applyImpulse(new V3(e.dx || 0, 0, e.dz || 0), 6); c.die(); beastCry(c); Blood.burst(c.joints.pelvis, new V3(e.dx, 0.5, e.dz), 40, 2); break; } if (c.state === 'getup') { c.state = 'active'; c.gu = null; } c.die(null, new V3(e.dx * e.f, 1.5, e.dz * e.f), 'torso'); break; }
     case 'heal': { const t = Net.chars.get(e.id); if (!t) break; const c = t.c; if (e.from || e.band) { if (!e.band) SFX.heal(c.joints.pelvis); for (let i = 0; i < (e.band ? 10 : 22); i++) FXS.spawn(c.joints.pelvis, rand(-0.6, 0.6), rand(0.6, 2.4), rand(-0.6, 0.6), e.band ? 0xf0e8d0 : 0x80ffb0, rand(0.35, 0.7), -1); const a = e.from && Net.chars.get(e.from); if (a && a !== t) { const A = a.c.joints.haR, B = c.joints.sternum; for (let i = 0; i < 16; i++) { const q = new V3().lerpVectors(A, B, i / 16); FXS.spawn(q, rand(-0.3, 0.3), rand(0.2, 1), rand(-0.3, 0.3), 0x80ffb0, rand(0.25, 0.45), -1); } } break; } c.missing.clear(); c.stumps = []; c.downed = false; c.rebuild(); if (c.state === 'ragdoll') c.getUp(); for (let i = 0; i < 24; i++) FXS.spawn(c.joints.pelvis, rand(-1, 1), rand(0.5, 3), rand(-1, 1), 0x80ffc0, rand(0.4, 0.9)); break; }
     case 'tshot': Lane.shot(e); break;
+    case 'bubble': { const t = Net.chars.get(e.id); if (!t) break; if (TalkUI.open && (e.id === TalkUI.id || e.id === Net.myId)) break; Bubbles.add(t, e.text); Voice.speak(t, e.text, { range: 22 }); break; }
+    case 'horn': { const v = CarNet.views.get(e.v); if (v && !(CarNet.mine && CarNet.mine.id === e.v)) CityAudio.horn(v.pos, true); break; }
+    case 'crash': CityAudio.crash(e, e.s || 0.5, e.body); break;
+    case 'sale': { const t = Net.chars.get(e.by || e.id); if (t) CityAudio.coins(t.c.pos); break; }
+    case 'pk': { if (typeof CityView !== 'undefined') CityView.hideParked(e.i); break; }
+    case 'car': { const t = Net.chars.get(e.id); if (t) { CityAudio.door(t.c.pos); if (!e.v) { t.c.mountC = null; t.c.inCar = 0; } } if (e.id === Net.myId && !e.v) { CarNet.setMine(0); Net.hist = []; } break; }
     case 'tp': { if (e.id === Net.myId) { Net.hist = []; Net.climb = null; Net.roll = null; } break; }
     case 'splash': { splashAt(e.x, e.z, !!e.big); break; }
     case 'cannon': { const p = new V3(e.x, e.y, e.z); for (let i = 0; i < 26; i++) FXS.spawn(p, rand(-1.5, 1.5), rand(0.5, 3), rand(-1.5, 1.5), i < 6 ? 0xffc060 : 0x9a9690, rand(0.5, 1.1), 7); SFX.thud(p, true); SFX.noise({ dur: 0.9, f: 260, f2: 60, q: 0.7, v: 0.6, type: 'lowpass', pos: p, a: 0.005 }); break; }
@@ -857,7 +876,7 @@ function onMsg(m) {
     case 'welcome':
       if (typeof Preload !== 'undefined') setTimeout(() => Preload.start(), 0);
       Net.inWorld = true;   // updates are let in only from here: one that raced ahead of this message on the second connection would be wiped by the reset below (its copy on this connection follows)
-      World.build(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverV = m.v; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; Weather.set(m.wx);
+      World.build(); if (SH.CITY_MODE) CarNet.reset(); if (m.seed != null) World.setTerrain(m.seed); resetWorld(); Net.connected = true; Net.serverV = m.v; Net.serverName = m.name; Net.time = m.time; Net.dayLen = m.dayLen; Net.timeAt = performance.now() / 1000; Weather.set(m.wx);
       Chunks.reset(m.chunk || 50); Forts.load(m.forts || []); Dungeons.load(m.dungeons); Portals.load(m.portals); Trees.load(m.trees); Rocks.load(m.rocks); for (const it of m.items) Items.set(it); Plants.load(m.plants || []); Structs.load(m.structs || []); Camps.load(m.pois || []);
       for (const L of m.chars) onLook(L);
       Net.name = m.me; Net.you = null; Net.myId = 0; $('charsel').classList.add('hidden'); UI.hideDeath(); UI.connected(); break;
@@ -870,6 +889,7 @@ function onMsg(m) {
       const now = performance.now() / 1000; const target = m.tm - now; Net.syncSnap(now, target); if (Net.lastSnapAt) Lag.snapGap((now - Net.lastSnapAt) * 1000, m.wt != null && Net.lastSnapWt != null ? (m.wt - Net.lastSnapWt + 100000000) % 100000000 : (m.tm - Net.lastSnapTm) * 1000); Net.lastSnapAt = now; Net.lastSnapTm = m.tm; Net.lastSnapWt = m.wt;
       if (m.ack && m.ack !== Net.ackSeen) { Net.ackSeen = m.ack; const h0 = Net.hist.find(q => q.seq === m.ack); if (h0 && h0.t) { const rt = performance.now() - h0.t; Lag.rtN = (Lag.rtN || 0) + 1; Lag.rtSum = (Lag.rtSum || 0) + rt; if (rt > (Lag.rtMax || 0)) Lag.rtMax = rt; if (rt > 400) Lag.rtBad = (Lag.rtBad || 0) + 1; } }
       Net.lastSnap = now; if (m.sta != null) { Net.sta = m.sta; if (Net.you) Net.you.sta = m.sta; } if (m.mana != null) Net.mana = m.mana; Net.band = m.band || 0;
+      if (SH.CITY_MODE) CarNet.snap(m);
       if (m.ev) { for (const e of m.ev) { G.evPos = evPos(e); onEvent(e); } G.evPos = null; }
       Net.rowsById = new Map(); for (const r of m.c) Net.rowsById.set(r[0], r);
       let built = 0; for (const r of m.c) { let e = Net.chars.get(r[0]); if (!e && (built < 3 || r[0] === Net.myId) && Net.looks.has(r[0])) { e = wakeChar(r[0]); built++; } if (!e) continue; e.seen = now; if (r[0] === Net.myId) { applyRow(e, r, true); reconcile(r, m.ack); } else { const lb = e.buf[e.buf.length - 1]; if (lb && m.tm - lb.tm > 0.6) e.buf.length = 0; e.buf.push({ tm: m.tm, r }); if (e.buf.length > 30) e.buf.shift(); } }
@@ -883,6 +903,14 @@ function onMsg(m) {
       break;
     }
     case 'msg': feed(m.text, m.cls === 'bad' ? '' : m.cls); break;
+    case 'money': Money.set(m); break;
+    case 'atmMsg': $('atmMsg').textContent = m.text; break;
+    case 'shift': Work.set(m); break;
+    case 'shiftT': Work.tick(m); break;
+    case 'talk': TalkUI.start(m); break;
+    case 'talkLine': TalkUI.line(m); break;
+    case 'talkEnd': TalkUI.end(m.text); break;
+    case 'talkWait': feed('They are still answering.', 'info'); break;
     case 'chat': UI.chatLine(m.from, m.text, m.flagged); break;
     case 'con': UI.conLines(m.lines); break;
     case 'plist': UI.dbgPlayers(m); break;

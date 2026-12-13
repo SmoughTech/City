@@ -3,7 +3,7 @@ const Pets = {
   p: null, open: false, stance: 'def', el: null,
   panel() {
     if (this.el) return; const d = this.el = document.createElement('div');
-    d.style.cssText = 'position:fixed;right:22px;top:150px;z-index:40;width:340px;max-height:74vh;overflow:auto;padding:12px 14px;border-radius:8px;background:rgba(20,17,12,0.94);border:1px solid rgba(232,200,120,0.45);color:#e8e0cc;font:13px/1.45 Georgia,serif;display:none;box-shadow:0 6px 30px rgba(0,0,0,0.6)';
+    d.style.cssText = 'position:fixed;right:22px;top:150px;z-index:40;width:340px;max-height:74vh;overflow:auto;padding:12px 14px;border-radius:8px;background:rgba(20,17,12,0.94);border:1px solid rgba(232,200,120,0.45);color:#e8e0cc;font:13px/1.45 Segoe UI,system-ui,sans-serif;display:none;box-shadow:0 6px 30px rgba(0,0,0,0.6)';
     document.body.appendChild(d);
     d.addEventListener('mousedown', e => e.stopPropagation());
     d.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || !this.p) return; const a = b.dataset.a, v = b.dataset.v, id = this.p.id;
@@ -14,7 +14,7 @@ const Pets = {
   },
   /* a health bar and a stamina bar for each of your pets nearby, under your own bars */
   hud(L) {
-    if (!this.hd) { const d = this.hd = document.createElement('div'); d.style.cssText = 'position:fixed;left:18px;top:128px;z-index:19;width:190px;pointer-events:none;font:600 11px/1.2 Georgia,serif;color:#e8e0cc;text-shadow:0 1px 2px #000'; document.body.appendChild(d); }
+    if (!this.hd) { const d = this.hd = document.createElement('div'); d.style.cssText = 'position:fixed;left:18px;top:128px;z-index:19;width:190px;pointer-events:none;font:600 11px/1.2 Segoe UI,system-ui,sans-serif;color:#e8e0cc;text-shadow:0 1px 2px #000'; document.body.appendChild(d); }
     const d = this.hd, inLane = typeof Lane !== 'undefined' && Lane.side; d.style.display = L && L.length && !inLane ? 'block' : 'none'; if (!L || !L.length) return;
     const bar = (v, mx, col, h) => `<div style="height:${h}px;margin-top:2px;border-radius:3px;background:rgba(0,0,0,0.55);overflow:hidden"><div style="height:100%;width:${Math.max(0, Math.min(100, v / mx * 100))}%;background:${col}"></div></div>`;
     d.innerHTML = L.map(p => `<div style="margin-bottom:7px"><div style="display:flex;justify-content:space-between"><span>${escH(p[1])}${p[5] ? ' <small style="opacity:.8">(riding)</small>' : ''}</span><span style="opacity:.75">${p[2]}/${p[3]}</span></div>${bar(p[2], p[3], '#c8483a', 6)}${bar(p[4], 100, p[4] < 30 ? '#c8a03a' : '#7ab648', 4)}</div>`).join('');
@@ -47,7 +47,7 @@ const KB = id => { try { const k = KEYBINDS.find(b => b[0] === id); return '<kbd
 const Alch = {
   m: null, el: null, open: false, sure: -1, sureT: 0, last: '',
   on(m) {
-    this.m = m; this.open = true; this.sure = -1; if (!this.el) { const d = this.el = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:120px;transform:translateX(-50%);z-index:41;width:440px;max-height:70vh;overflow:auto;padding:14px 16px;border-radius:8px;background:rgba(20,17,12,0.95);border:1px solid rgba(232,200,120,0.45);color:#e8e0cc;font:13px/1.45 Georgia,serif;box-shadow:0 6px 30px rgba(0,0,0,0.6)'; document.body.appendChild(d); d.addEventListener('mousedown', e => e.stopPropagation());
+    this.m = m; this.open = true; this.sure = -1; if (!this.el) { const d = this.el = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:120px;transform:translateX(-50%);z-index:41;width:440px;max-height:70vh;overflow:auto;padding:14px 16px;border-radius:8px;background:rgba(20,17,12,0.95);border:1px solid rgba(232,200,120,0.45);color:#e8e0cc;font:13px/1.45 Segoe UI,system-ui,sans-serif;box-shadow:0 6px 30px rgba(0,0,0,0.6)'; document.body.appendChild(d); d.addEventListener('mousedown', e => e.stopPropagation());
       d.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; if (b.dataset.x === 'close') return this.close(); const i = +b.dataset.x; if (this.sure !== i || performance.now() > this.sureT) { this.sure = i; this.sureT = performance.now() + 4000; this.draw(); return; } this.sure = -1; send({ t: 'shop', id: this.m.id, op: 'transmute', idx: i }); this.draw(); }); }
     this.draw();
   },

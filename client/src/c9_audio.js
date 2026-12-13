@@ -45,6 +45,7 @@ const Music = {
 const Amb = {
   base: null, old: [], water: null, fire: null, scanT: 0, waterD: 99, fireD: 99,
   pickBase(c) {
+    if (SH.CITY_MODE) return G.night > 0.55 ? 'amb_forest_night' : 'amb_clearing';   // City: birds and crickets, loud only by the parks (see step)
     if (c.pos.x > SH.DUN.x && !Lane.in(c.pos)) return 'amb_cave'; const night = G.night > 0.55, y = Net.you;
     if (y && y.bm && G.night > 0.2) return 'amb_spooky';
     const b = SH.BIOMES[SH.biomeAt(c.pos.x, c.pos.z)].id;
@@ -73,6 +74,7 @@ const Amb = {
     const c = me(), base = SFX.vols.master * SFX.vols.amb; if (!SFX.ctx || !c) { for (const e of [this.base, this.water, this.fire]) if (e) { e.target = 0; AudioLoop.fade(e, dt, base); } return; }
     this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 0.5; this.scan(c);
       const want = this.pickBase(c); if (!this.base || this.base.name !== want) { if (this.base) { this.base.target = 0; this.base.speed = 0.3; this.old.push(this.base); } this.base = this.layer(want); this.base.target = 1; this.base.speed = 0.3; } }
+    if (SH.CITY_MODE && this.base && typeof CityAudio !== 'undefined') this.base.target = 0.1 + 0.9 * CityAudio.parkNear(c.pos.x, c.pos.z);
     if (!this.water) this.water = this.layer('amb_stream'); if (!this.fire) this.fire = this.layer('amb_campfire');
     this.water.target = clamp(1 - this.waterD / 20, 0, 1) * 0.9; this.fire.target = clamp(1 - this.fireD / 9, 0, 1);
     AudioLoop.fade(this.base, dt, base); AudioLoop.fade(this.water, dt, base); AudioLoop.fade(this.fire, dt, base);

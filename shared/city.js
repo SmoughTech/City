@@ -88,7 +88,7 @@
       else parkBlock(C, R, lot, b.court, b);
       pavement(C, R, b);
     }
-    river(C, R); harbour(C, R);
+    river(C, R); harbour(C, R); streets(C, R);
     for (const bd of C.buildings) addBox(C, bd.x0, bd.z0, bd.x1, bd.z1, 0, bd.h + 1, 'bld');
     places(C, R);
     extras(C, CITY_RNG(seed * 104729 + 11));
@@ -282,6 +282,7 @@
     for (let j = 0; j <= NB; j++) for (let i = 0; i < NB; i++) {
       const a = streetC(i) + ROAD / 2 + 9, b = streetC(i + 1) - ROAD / 2 - 9, c = streetC(j);
       for (const side of [-1, 1]) {
+        if (j === RIVER_J) { for (let t = a; t < b - 4; t += R.range(5.6, 7)) if (R.chance(0.42)) car(C, R, c + side * (ROAD / 2 - 1.25), t + 2.2, side > 0 ? Math.PI : 0); continue; } // no street along the river
         if ((j === 0 && side < 0) || (j === NB && side > 0)) continue;
         for (let t = a; t < b - 4; t += R.range(5.6, 7)) if (R.chance(0.42)) car(C, R, t + 2.2, c + side * (ROAD / 2 - 1.25), side > 0 ? Math.PI / 2 : -Math.PI / 2);
         for (let t = a; t < b - 4; t += R.range(5.6, 7)) if (R.chance(0.42)) car(C, R, c + side * (ROAD / 2 - 1.25), t + 2.2, side > 0 ? Math.PI : 0);

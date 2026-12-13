@@ -430,6 +430,7 @@ class Character {
   }
   ridePose() {
     const o = this._rip || (this._rip = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });
+    if (this.mountC.car) return this.carPose(o, this.mountC);
     const h = this.mountC; h.saddle(o.pel, this.seat || 0); const hf = _cD.set(Math.sin(h.rYaw), 0, Math.cos(h.rYaw)), hr = _cR.set(-hf.z, 0, hf.x);
     if (h.D && h.D.boat && SH.BOATS[h.sp].deck) {   // standing at a ship's wheel, hands on the spokes
       o.tu.copy(UP); for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * 0.13).addScaledVector(UP, -0.9);
@@ -444,6 +445,21 @@ class Character {
     const bw = (h.D && h.D.bw || 0.3) + 0.24; for (const [q, sd] of [[o.ftL, -1], [o.ftR, 1]]) q.copy(o.pel).addScaledVector(hr, sd * bw).addScaledVector(UP, -0.6).addScaledVector(hf, 0.1);
     o.haL.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, -0.1); o.haR.copy(o.pel).addScaledVector(hf, 0.42).addScaledVector(UP, 0.3).addScaledVector(hr, 0.1);
     o.hw = this.armed === false ? 1 : 0; o.knee.copy(hf).addScaledVector(UP, 0.3); o.kOut = 1.0; (o.kR || (o.kR = new V3())).copy(hr); return o;
+  }
+  /* City: sat in a car seat. Back against the seat (it leans with the model), thighs along the cushion, feet flat in the
+     footwell, the driver's hands on the wheel (turning with it), a passenger's on their lap. */
+  carPose(o, h) {
+    const v = h.view; if (!v) { h.gone = true; return o; }
+    const K = v.K, s = K.seats[h.seatN] || K.seats[0], front = h.seatN < 2;
+    h.local(o.pel, s[0], s[1], s[2]);
+    const yw = v.yaw, hf = _cD.set(Math.sin(yw), 0, Math.cos(yw)), hr = _cR.set(-hf.z, 0, hf.x);
+    o.tu.copy(UP).addScaledVector(hf, -Math.sin(K.recline * 0.8)).normalize();
+    const fz = s[2] + (front ? K.foot : K.foot * 0.75) + 0.08, fy = K.sill + 0.09;
+    h.local(o.ftL, s[0] + 0.13, fy, fz); h.local(o.ftR, s[0] - 0.13, fy, fz);
+    if (h.seatN === 0) { const g = v.grips(h._g); o.haR.copy(g[0]); o.haL.copy(g[1]); }
+    else { h.local(o.haL, s[0] + 0.14, s[1] + 0.06, s[2] + 0.3); h.local(o.haR, s[0] - 0.14, s[1] + 0.06, s[2] + 0.3); }
+    o.hw = 1; o.knee.copy(hf).addScaledVector(UP, 0.9); o.kOut = 0.12; (o.kR || (o.kR = new V3())).copy(hr); this.yaw = yw; this.faceYaw = yw;
+    return o;
   }
   swimPose(f, r) {
     const o = this._swp || (this._swp = { pel: new V3(), tu: new V3(), ftL: new V3(), ftR: new V3(), haL: new V3(), haR: new V3(), knee: new V3(), hw: 1 });

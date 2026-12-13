@@ -344,7 +344,7 @@ const KEYBINDS = [
 const CITY_OFF = new Set(['ab1', 'ab2', 'ab3', 'ab4', 'ab5', 'hot1', 'hot2', 'hot3', 'hot4', 'hot5', 'hot6', 'hot7', 'hot8', 'inv', 'char', 'galaxy', 'map', 'build', 'petmenu', 'petstay', 'petfollow', 'petattack', 'petstance', 'ammo', 'pull', 'sleep', 'drop', 'help']);
 const KEYBINDS_OFF = KEYBINDS.filter(b => CITY_OFF.has(b[0])); for (const b of KEYBINDS_OFF) KEYBINDS.splice(KEYBINDS.indexOf(b), 1);
 KEYBINDS_OFF.push(['tabinv', '', 'Tab', '']);
-const KEYS_FIXED = [['Left mouse', 'Punch (where the mouse is)'], ['Right mouse', 'Block'], ['Alt + mouse', 'Turn the camera'], ['Mouse wheel', 'Zoom'], ['Enter', 'Chat'], ['Esc', 'Menu · close windows']];
+const KEYS_FIXED = [['Left mouse', 'Punch (where the mouse is)'], ['Right mouse', 'Block'], ['Alt + mouse', 'Turn the camera'], ['Mouse wheel', 'Zoom: overhead, over the shoulder, first person'], ['F', 'Get in or out of a car'], ['W A S D · Space', 'Drive · handbrake (in a car)'], ['E', 'Talk to someone · cash machine · buy a hot dog (hold: work a shift) · horn in a car'], ['P', 'Phone: money, work, map, talks'], ['Enter', 'Chat'], ['Esc', 'Menu · close windows']];
 const Keys = {
   bind: {}, trans: {}, lab: {}, capture: null, ver: 0,
   def(id) { const k = KEYBINDS.find(b => b[0] === id); return k ? k[2] : ''; },
@@ -362,7 +362,7 @@ const Keys = {
     this.ver++; this.trans = {}; this.lab = {}; const used = new Set(KEYBINDS.map(([id]) => this.code(id)));
     for (const [id, , d] of KEYBINDS) { const c = this.code(id); if (c !== d) { this.trans[c] = d; this.lab[this.name(d)] = this.name(c); } }
     for (const [, , d] of KEYBINDS) if (!used.has(d) && !this.trans[d]) this.trans[d] = 'Unbound';
-    for (const [, , d] of KEYBINDS_OFF) if (!used.has(d) && !this.trans[d]) this.trans[d] = 'Unbound';   // City: Sunder's keys for things the city does not have
+    for (const [, , d] of KEYBINDS_OFF) if (!used.has(d) && !this.trans[d] && d !== 'KeyP') this.trans[d] = 'Unbound';   // (P is the city's phone)   // City: Sunder's keys for things the city does not have
     if (typeof document !== 'undefined') document.querySelectorAll('[data-keys]').forEach(el => { el.innerHTML = this.relabel(el.dataset.keys); });
   },
   // <kbd>F</kbd> in any prompt or help text becomes the key the player actually uses
@@ -389,7 +389,7 @@ cvs.addEventListener('mousedown', e => { if (e.button === 0) { Input.lDown = tru
 addEventListener('mouseup', e => { if (e.button === 0) Input.lDown = false; if (e.button === 2) Input.rDown = false; });
 addEventListener('mousemove', e => {
   const dx = e.movementX != null ? e.movementX : e.clientX - Input.mx, dy = e.movementY != null ? e.movementY : e.clientY - Input.my;
-  Input.flick.x += dx; Input.flick.y += dy; Input.mx = e.clientX; Input.my = e.clientY;
+  Input.flick.x += dx; Input.flick.y += dy; if (document.pointerLockElement !== cvs) { Input.mx = e.clientX; Input.my = e.clientY; }
 });
 cvs.addEventListener('contextmenu', e => e.preventDefault());
 cvs.addEventListener('wheel', e => { const sg = Math.sign(e.deltaY || e.deltaX); e.preventDefault(); if (typeof BuildMode !== 'undefined' && BuildMode.on) { if (e.altKey) G.zoom = clamp(G.zoom + sg * 0.08, 0.5, G.zoomMax || 3.2); else if (e.shiftKey) Input.wheel += sg; else BuildMode.step(sg); return; } Input.wheel += sg; }, { passive: false });

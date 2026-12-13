@@ -3,7 +3,7 @@
    CITY_MODE turns Sunder's world generation off: no terrain, forests, rocks, towns, forts, islands or camps. */
 (function (root) {
   'use strict';
-  const PROTOCOL = 201;   // City on the Sunder engine (City 0.7 and earlier spoke 4; Sunder speaks 1xx)
+  const PROTOCOL = 202;   // City on the Sunder engine (City 0.7 and earlier spoke 4; Sunder speaks 1xx)
   const CITY_MODE = true;
   const CITYLIB = typeof module !== 'undefined' && module.exports && typeof require === 'function' ? require('./city.js') : root.CITY;
   let CITYW = null;       // this world's city layout (from the seed)
