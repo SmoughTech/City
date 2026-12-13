@@ -63,6 +63,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const before = srv.life.npcs.length;
   await P.evaluate(() => Input.hit.add('KeyF')); await sleep(1500);
   console.log('carjacked:', (await view()).mode, 'traffic still has it?', srv.traffic.cars.has(tc), 'driver out?', srv.life.npcs.length === before + 1, srv.life.npcs[srv.life.npcs.length - 1].state);
+  // knock someone over near us: their body should go limp on screen, then get back up
+  const k = [...srv.life.out].find(n => n.state === 'walk' && Math.hypot(n.x - me().s.x, n.z - me().s.z) < 30);
+  if (k) {
+    srv.combat.knock(k, true, 1, 0, 6, srv.hub.time); await sleep(700);
+    const limp = await P.evaluate(id => { const p = Crowd.views.get(id); return p ? !!p.rag : 'not drawn'; }, k.id);
+    await sleep(9000);
+    const up = await P.evaluate(id => { const p = Crowd.views.get(id); return p ? !p.rag : 'not drawn'; }, k.id);
+    console.log('knocked', k.name, '-> ragdoll on screen:', limp, '| back up later:', up, '(server state', k.state + ')');
+  }
   console.log('page errors', errs.length); [...new Set(errs)].slice(0, 5).forEach(e => console.log('  ', e));
   await b.close(); srv.stop(); process.exit(0);
 })();

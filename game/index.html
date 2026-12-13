@@ -129,7 +129,7 @@ button{font:inherit;cursor:pointer}
 <script src="../core/shared/move.js"></script>
 <script src="../core/shared/vehicle.js"></script>
 <script>
-var APP_VERSION = "0.3.0";
+var APP_VERSION = "0.4.0";
 'use strict';
 /* ================= CORE: graphics =================
    Colours are written as screen colours (0xrrggbb). Light adds up properly only in linear space, so lin() turns them linear for
@@ -316,6 +316,7 @@ const MAT = {
    A low-poly person built from a look (skin, hair, clothes, height, build) with a walk / run / jump cycle.
    Each limb is its own small mesh on a joint, so the whole body bends from a handful of angles. */
 const PERSON_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+const PERSON_SCALE = 0.9; // people are built about 1.95 m tall; this brings an average one to about 1.75 m, in proportion with cars and doors
 
 class Person {
   constructor(look, opts = {}) {
@@ -329,6 +330,7 @@ class Person {
   }
   dispose() {
     this.root.traverse(o => { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); if (o.material && o.material.map && o.material.map.dispose) { o.material.map.dispose(); o.material.dispose(); } });
+    if (this.ragRoot && this.ragRoot.parent) this.ragRoot.parent.remove(this.ragRoot);
     if (this.root.parent) this.root.parent.remove(this.root);
   }
   part(parent, build, x, y, z) {
@@ -344,7 +346,7 @@ class Person {
     const fem = l.body === 1, w = l.build, sleeve = topK === 'tank top' ? 0 : topK === 't-shirt' ? 1 : 2;
     const legSkin = botK === 'shorts' ? 1 : botK === 'skirt' ? 2 : 0; // shins, or the whole leg below the skirt
     const sh = (fem ? 0.185 : 0.215) * w, hip = (fem ? 0.15 : 0.135) * w;
-    const B = this.body = new THREE.Group(); B.scale.setScalar(l.height); this.root.add(B);
+    const S = this.S = l.height * PERSON_SCALE; const B = this.body = new THREE.Group(); B.scale.setScalar(S); this.root.add(B);
     const j = this.j = {};
     const legY = 0.925;
     j.hips = this.part(B, mb => {
@@ -386,7 +388,7 @@ class Person {
     if (this.far) { this.far.geometry.dispose(); this.root.remove(this.far); }
     if (this.lod) {
       const mb = new MB(), H = 0.925;
-      mb.scale(l.height, l.height, l.height);
+      mb.scale(S, S, S);
       for (const sd of [-1, 1]) { mb.box(sd * hip * 0.68, 0.04, 0.02, 0.15 * w, H - 0.04, 0.17 * w, legSkin ? skin : bot); mb.box(sd * hip * 0.68, 0, 0.06, 0.14, 0.09, 0.27, shoe); }
       mb.taper(0, H - 0.1, 0, hip * 2 + 0.07, 0.24 * w, sh * 2 + 0.08, 0.26 * w, 0.7, top);
       for (const sd of [-1, 1]) mb.box(sd * (sh + 0.06), H + 0.05, 0, 0.12 * w, 0.52, 0.13 * w, sleeve === 2 ? top : skin);
@@ -427,16 +429,19 @@ class Person {
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, 128, 33);
     const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding;
     const sp = this.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, toneMapped: false, transparent: true }));
-    sp.scale.set(1.1, 0.275, 1); sp.position.y = 2.15 * this.look.height; sp.renderOrder = 5;
+    sp.scale.set(1.1, 0.275, 1); sp.position.y = 2.15 * this.S; sp.renderOrder = 5;
     this.root.add(sp);
   }
   // far away: one cheap mesh and no animation
-  setFar(f) { if (!this.lod || f === this.isFar) return; this.isFar = f; this.body.visible = !f; this.far.visible = f; }
+  setFar(f) { if (!this.lod || f === this.isFar) return; if (f && this.rag) this.getUp(); this.isFar = f; this.body.visible = !f; this.far.visible = f; }
   punch(side) { this.pose.punch = 1; this.pose.side = side; }
   flinch() { this.pose.flinch = 1; }
   // st: {x, y, z, yaw, vx, vz, g, guard, down, seat}; called every frame
   update(dt, st) {
     this.t += dt;
+    // knocked down: go limp (needs Person.world for the ground); back up when the server says so
+    if (st.down && !this.rag && !this.isFar && Person.world) { this.ragdoll(Person.world, this.push || new V3(Math.sin(this.yaw) * -1.5, 1, Math.cos(this.yaw) * -1.5)); this.push = null; }
+    if (this.rag) { if (st.down) { this.ragUpdate(dt); return; } this.getUp(); }
     this.root.position.set(st.x, st.y, st.z);
     let d = st.yaw - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     this.yaw += d * Math.min(1, dt * (st.seat ? 30 : 14));
@@ -479,18 +484,24 @@ class Person {
     if (st8 > 0.01) {
       j.hipL.rotation.x = lerp(j.hipL.rotation.x, -1.45, st8); j.hipR.rotation.x = lerp(j.hipR.rotation.x, -1.45, st8);
       j.knL.rotation.x = lerp(j.knL.rotation.x, 1.35, st8); j.knR.rotation.x = lerp(j.knR.rotation.x, 1.35, st8);
-      lx = lerp(lx, -1.05, st8); rx = lerp(rx, -1.05, st8); lz = lerp(lz, 0.12, st8); rz = lerp(rz, -0.12, st8); le = lerp(le, -0.55, st8); re = lerp(re, -0.55, st8);
+      lx = lerp(lx, -0.45, st8); rx = lerp(rx, -0.45, st8); lz = lerp(lz, 0.1, st8); rz = lerp(rz, -0.1, st8); le = lerp(le, -1.15, st8); re = lerp(re, -1.15, st8); // hands in the lap (a driver's reach for the wheel below)
     }
-    j.shL.rotation.x = lx; j.shR.rotation.x = rx; j.shL.rotation.z = lz; j.shR.rotation.z = rz; j.elL.rotation.x = le; j.elR.rotation.x = re;
+    j.shL.rotation.set(lx, 0, lz); j.shR.rotation.set(rx, 0, rz); j.elL.rotation.set(le, 0, 0); j.elR.rotation.set(re, 0, 0);
     // body: bob with each step, lean into a run, twist a little; flinch back when hit; twist into a punch
     j.hips.position.y = 0.925 + (Math.abs(c) * 0.045 * move * ground - 0.02 * B.run - B.air * 0.05) * (1 - st8);
-    j.chest.rotation.x = 0.08 * B.run + 0.04 * move + B.air * 0.1 + g * 0.12 - P.flinch * 0.35;
+    j.chest.rotation.x = 0.08 * B.run + 0.04 * move + B.air * 0.1 + g * 0.12 - P.flinch * 0.35 - st8 * (st.recline || 0.18);
     j.chest.rotation.y = s * 0.12 * A + (P.punch > 0 ? (P.side ? 0.35 : -0.35) * Math.sin(Math.PI * (1 - P.punch)) : 0);
     j.hips.rotation.y = -s * 0.08 * A;
     j.chest.scale.y = 1 + breathe * 0.5;
     // knocked over: the whole body tips back onto the ground
     const dn = P.down;
     this.body.rotation.x = -1.5 * dn; this.body.position.y = 0.16 * dn;
+    // hands on the wheel: reach for the two grips
+    if ((st.reach || st.feet) && st8 > 0.9) {
+      this.root.updateMatrixWorld(true);
+      if (st.reach) { this.reach('L', st.reach[0]); this.reach('R', st.reach[1]); }
+      if (st.feet) { this.reachLeg('L', st.feet[0]); this.reachLeg('R', st.feet[1]); }
+    }
     if (dn > 0.01) { j.shL.rotation.z = lerp(j.shL.rotation.z, -1.2, dn); j.shR.rotation.z = lerp(j.shR.rotation.z, 1.2, dn); j.hipL.rotation.x = lerp(j.hipL.rotation.x, 0.1, dn); j.hipR.rotation.x = lerp(j.hipR.rotation.x, -0.2, dn); j.knL.rotation.x *= 1 - dn * 0.7; j.knR.rotation.x = lerp(j.knR.rotation.x, 0.6, dn); }
   }
 }
@@ -736,6 +747,160 @@ const Net = {
     return st;
   }
 };
+'use strict';
+/* ================= CORE: ragdolls =================
+   When someone is knocked over the body goes limp: its joints become points that fall, tumble and settle under gravity,
+   held together by sticks (Verlet integration, the same idea Sunder uses). Each limb mesh is laid along the points it
+   joins every frame. When they get up, the body is put back together and eases up from the ground. */
+const RAG = { H: 1 / 60, G: -19 };
+const RAG_LINKS = [
+  ['pelvis', 'neck', 1], ['neck', 'head', 1], ['neck', 'face', 1], ['head', 'face', 1],
+  ['shL', 'elL', 1], ['elL', 'haL', 1], ['shR', 'elR', 1], ['elR', 'haR', 1],
+  ['hipL', 'knL', 1], ['knL', 'ftL', 1], ['hipR', 'knR', 1], ['knR', 'ftR', 1],
+  ['neck', 'shL', 1], ['neck', 'shR', 1], ['shL', 'shR', 1], ['pelvis', 'shL', 1], ['pelvis', 'shR', 1], ['pelvis', 'hipL', 1], ['pelvis', 'hipR', 1], ['hipL', 'hipR', 1],
+  ['hipL', 'shL', 1], ['hipR', 'shR', 1], ['hipL', 'shR', 1], ['hipR', 'shL', 1],
+  ['sternum', 'pelvis', 1], ['sternum', 'neck', 1], ['sternum', 'shL', 1], ['sternum', 'shR', 1], ['sternum', 'hipL', 1], ['sternum', 'hipR', 1],
+  ['head', 'shL', 0.15], ['head', 'shR', 0.15], ['face', 'sternum', 0.15], ['head', 'sternum', 0.15],
+  ['hipL', 'ftL', 0.05], ['hipR', 'ftR', 0.05], ['shL', 'haL', 0.04], ['shR', 'haR', 0.04]
+];
+const RAG_R = { pelvis: 0.11, sternum: 0.1, neck: 0.08, head: 0.11, face: 0.08, shL: 0.07, shR: 0.07, elL: 0.05, elR: 0.05, haL: 0.05, haR: 0.05, hipL: 0.08, hipR: 0.08, knL: 0.06, knR: 0.06, ftL: 0.06, ftR: 0.06 };
+
+class Ragdoll {
+  constructor(world) { this.pts = {}; this.cons = []; this.world = world; this.acc = 0; this.still = 0; }
+  add(name, p, v) { this.pts[name] = { p: p.clone(), o: p.clone().addScaledVector(v, -RAG.H), r: RAG_R[name] || 0.06 }; }
+  link(a, b, k) { const A = this.pts[a], B = this.pts[b]; if (A && B) this.cons.push({ a: A, b: B, len: A.p.distanceTo(B.p), k }); }
+  push(v, scale) { for (const n in this.pts) this.pts[n].o.addScaledVector(v, -RAG.H * (scale ? scale(n) : 1)); this.still = 0; }
+  update(dt) {
+    this.acc = Math.min(this.acc + dt, 0.1);
+    while (this.acc >= RAG.H) { this.acc -= RAG.H; this.step(); }
+  }
+  step() {
+    const g = RAG.G * RAG.H * RAG.H; let ke = 0, n = 0;
+    for (const k in this.pts) {
+      const P = this.pts[k], p = P.p, o = P.o;
+      const vx = (p.x - o.x) * 0.996, vy = (p.y - o.y) * 0.996, vz = (p.z - o.z) * 0.996;
+      o.copy(p); p.x += vx; p.y += vy + g; p.z += vz; ke += vx * vx + vy * vy + vz * vz; n++;
+    }
+    for (let it = 0; it < 6; it++) {
+      for (const c of this.cons) {
+        const a = c.a.p, b = c.b.p, dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, f = (d - c.len) / d * 0.5 * c.k;
+        a.x += dx * f; a.y += dy * f; a.z += dz * f; b.x -= dx * f; b.y -= dy * f; b.z -= dz * f;
+      }
+      if (it & 1) this.collide();
+    }
+    this.still = ke < 2e-6 * n ? this.still + RAG.H : 0;
+  }
+  collide() {
+    const W = this.world;
+    for (const k in this.pts) {
+      const P = this.pts[k], p = P.p, o = P.o;
+      // walls, parked cars, lamp posts: push out sideways
+      if (W) W.near(p.x, p.z, P.r, b => {
+        if (b.off || p.y > b.y1 + P.r || p.y < b.y0) return;
+        const x0 = b.x0 - P.r, x1 = b.x1 + P.r, z0 = b.z0 - P.r, z1 = b.z1 + P.r;
+        if (p.x <= x0 || p.x >= x1 || p.z <= z0 || p.z >= z1) return;
+        // on top of something low (a bench, a car roof): rest on it
+        if (p.y > b.y1 - 0.15) { p.y = b.y1 + P.r; o.y = p.y; return; }
+        const l = p.x - x0, r = x1 - p.x, t = p.z - z0, bt = z1 - p.z, m = Math.min(l, r, t, bt);
+        if (m === l) { p.x = x0; o.x = p.x + (p.x - o.x) * 0.3; } else if (m === r) { p.x = x1; o.x = p.x + (p.x - o.x) * 0.3; }
+        else if (m === t) { p.z = z0; o.z = p.z + (p.z - o.z) * 0.3; } else { p.z = z1; o.z = p.z + (p.z - o.z) * 0.3; }
+      });
+      const gr = (W ? W.ground(p.x, p.z, p.y + 0.2) : 0) + P.r;
+      if (p.y < gr) { const vy = p.y - o.y; p.y = gr; o.y = p.y + vy * 0.25; o.x = p.x - (p.x - o.x) * 0.8; o.z = p.z - (p.z - o.z) * 0.8; }
+    }
+  }
+}
+
+/* ---------- people going limp and getting back up ---------- */
+const _rv = [new V3(), new V3(), new V3(), new V3(), new V3()], _rm = new THREE.Matrix4();
+Object.assign(Person.prototype, {
+  // where each joint is in the world right now (to start the ragdoll from the pose on screen)
+  jointWorld() {
+    const j = this.j, W = {};
+    this.root.updateMatrixWorld(true);
+    const at = (g, x, y, z) => new V3(x, y, z).applyMatrix4(g.matrixWorld);
+    W.pelvis = at(j.hips, 0, 0, 0); W.sternum = at(j.chest, 0, 0.32, 0.12); W.neck = at(j.chest, 0, 0.5, 0);
+    W.head = at(j.chest, 0, 0.84, 0); W.face = at(j.chest, 0, 0.7, 0.14);
+    for (const s of ['L', 'R']) {
+      W['sh' + s] = at(j['sh' + s], 0, 0, 0); W['el' + s] = at(j['el' + s], 0, 0, 0); W['ha' + s] = at(j['el' + s], 0, -0.36, 0);
+      W['hip' + s] = at(j['hip' + s], 0, 0, 0); W['kn' + s] = at(j['kn' + s], 0, 0, 0); W['ft' + s] = at(j['kn' + s], 0, -0.44, 0);
+    }
+    return W;
+  },
+  // go limp, flung by push (world velocity, m/s)
+  ragdoll(world, push) {
+    if (this.rag || this.isFar || !this.root.parent) return;
+    const W = this.jointWorld(), R = new Ragdoll(world);
+    for (const n in W) R.add(n, W[n], new V3());
+    for (const [a, b, k] of RAG_LINKS) R.link(a, b, k);
+    if (push) R.push(push, n => /^(kn|ft)/.test(n) ? 0.35 : /^(head|face|neck|sternum)/.test(n) ? 1.25 : 1);
+    this.rag = R;
+    // lift the limbs out of their nesting so each can be laid along its own pair of points
+    const j = this.j, scene = this.root.parent;
+    this.ragHome = [];
+    const S = this.S || 1;
+    this.ragRoot = new THREE.Group(); scene.add(this.ragRoot);
+    for (const k of ['hips', 'chest', 'shL', 'elL', 'shR', 'elR', 'hipL', 'knL', 'hipR', 'knR']) {
+      const g = j[k]; this.ragHome.push([g, g.parent, g.position.clone()]);
+      this.ragRoot.add(g); g.scale.setScalar(S); g.rotation.set(0, 0, 0);
+    }
+    this.root.visible = false;
+    if (this.label) { this.root.remove(this.label); this.ragRoot.add(this.label); }
+  },
+  // put the body back together where the ragdoll came to rest, lying on its back, and let it ease up
+  getUp() {
+    if (!this.rag) return;
+    const P = this.rag.pts, pel = P.pelvis.p, nk = P.neck.p;
+    for (const [g, parent, pos] of this.ragHome) { parent.add(g); g.position.copy(pos); g.scale.setScalar(1); g.quaternion.set(0, 0, 0, 1); }
+    if (this.label) { this.ragRoot.remove(this.label); this.root.add(this.label); }
+    this.ragRoot.parent && this.ragRoot.parent.remove(this.ragRoot);
+    this.ragRoot = null; this.ragHome = null; this.rag = null;
+    this.root.visible = true;
+    const dx = nk.x - pel.x, dz = nk.z - pel.z;
+    if (Math.hypot(dx, dz) > 0.05) this.yaw = Math.atan2(-dx, -dz);
+    this.pose.down = 1;
+    this.ragRest = { x: pel.x, z: pel.z };
+  },
+  // two-bone reach: turn the shoulder and bend the elbow so the hand lands on a point in the world (a steering wheel)
+  // the same for a leg: hip and knee, so the sole lands on a point (the floor of a car)
+  reachLeg(side, target) { this.reach(side, target, true); },
+  reach(side, target, leg) {
+    const sh = this.j[(leg ? 'hip' : 'sh') + side], el = this.j[(leg ? 'kn' : 'el') + side], a = leg ? 0.43 : 0.27, b = leg ? 0.5 : 0.36;
+    const t = _rv[3].copy(target).applyMatrix4(_rm.copy(sh.parent.matrixWorld).invert()).sub(sh.position);
+    const d = clamp(t.length(), 0.2, a + b - 0.002);
+    const e = (leg ? 1 : -1) * (Math.PI - Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1))); // elbows bend forward, knees back
+    el.rotation.set(e, 0, 0);
+    const h0 = _rv[4].set(0, -a - b * Math.cos(e), -b * Math.sin(e)).normalize();
+    sh.quaternion.setFromUnitVectors(h0, t.normalize());
+  },
+  // each frame while limp: step the points, lay every limb along them
+  ragUpdate(dt) {
+    const R = this.rag, P = R.pts, j = this.j, S = this.S || 1;
+    R.update(dt);
+    const up = _rv[0].subVectors(P.neck.p, P.pelvis.p).normalize();
+    const lat = _rv[1].subVectors(P.shL.p, P.shR.p);
+    lat.addScaledVector(up, -lat.dot(up)).normalize();          // shL sits on the body's -x side, so this points along -x...
+    lat.negate();                                               // ...and now along +x
+    const fwd = _rv[2].crossVectors(lat, up).normalize();       // x cross y = z: the way the chest faces
+    const place = (g, from, x, y, z) => { _rm.makeBasis(x, y, z); g.quaternion.setFromRotationMatrix(_rm); g.position.copy(from); };
+    // torso: hips at the pelvis, chest just above it, both standing along pelvis -> neck
+    place(j.hips, P.pelvis.p, lat, up, fwd);
+    place(j.chest, _rv[3].copy(P.pelvis.p).addScaledVector(up, 0.1 * S), lat, up, fwd);
+    // limbs hang along -y from their joint toward the next point
+    const limb = (g, a, b) => {
+      const y = _rv[3].subVectors(a, b).normalize();             // +y points back up the limb
+      const z = _rv[4].copy(fwd).addScaledVector(y, -fwd.dot(y)); if (z.lengthSq() < 1e-6) z.copy(lat).cross(y); z.normalize();
+      const x = new V3().crossVectors(y, z);
+      place(g, a, x, y, z);
+    };
+    for (const s of ['L', 'R']) {
+      limb(j['sh' + s], P['sh' + s].p, P['el' + s].p); limb(j['el' + s], P['el' + s].p, P['ha' + s].p);
+      limb(j['hip' + s], P['hip' + s].p, P['kn' + s].p); limb(j['kn' + s], P['kn' + s].p, P['ft' + s].p);
+    }
+    if (this.label) this.label.position.copy(P.head.p).y += 0.6;
+  }
+});
 'use strict';
 /* ================= CITY: the streets and buildings =================
    Turns the shared layout into meshes. Everything is merged per block (solid, glass, fence wire), so the whole city is
@@ -1242,36 +1407,139 @@ function propMesh(mb, gl, wire, p) {
   mb.pop(); gl.pop();
 }
 
-// a chunky toy car: body, glass cabin with a painted roof, wheels, lights, bumpers
-function carMesh(mb, gl, x, y, z, yaw, t, col, noWheels) {
-  const T = CITY.CAR_TYPES[t], w = T.w, l = T.l;
+/* ---------- cars ----------
+   Each model is a side profile (where the bonnet, roof and boot are along the car), extruded across its width with
+   rounded shoulders, wheel arches cut out round the tyres, a glass cabin with pillars, lamps, bumpers, plates and mirrors.
+   Cars you can see inside of (the ones in play, not the parked rows) also get seats, a dashboard and a steering wheel. */
+const CAR_SHAPES = {
+  // body: [z, top y] from the back bumper to the front; cabin: belt line z0..z1, roof z2..z3 at roof height; wheel radius;
+  // seats: hip point [x, y, z] for driver, front passenger, rear left, rear right; wheel: steering wheel centre and tilt
+  sedan: { body: [[-2.25, 0.6], [-2.22, 0.84], [-2.05, 0.9], [-1.35, 0.93], [0.95, 0.93], [1.25, 0.9], [2.12, 0.8], [2.25, 0.58]], cabin: [-1.3, 1.0, -0.72, 0.28, 1.5], wr: 0.34, sill: 0.3,
+    seats: [[0.38, 0.55, -0.1], [-0.38, 0.55, -0.1], [0.4, 0.58, -0.98], [-0.4, 0.58, -0.98]], wheel: [0.38, 0.84, 0.22, 0.4], recline: 0.4, foot: 0.68 },
+  hatch: { body: [[-1.95, 0.62], [-1.92, 0.9], [-1.8, 0.96], [0.72, 0.96], [1.0, 0.92], [1.85, 0.82], [1.95, 0.6]], cabin: [-1.82, 0.78, -1.62, 0.05, 1.53], wr: 0.32, sill: 0.3,
+    seats: [[0.37, 0.58, -0.15], [-0.37, 0.58, -0.15], [0.38, 0.6, -1.0], [-0.38, 0.6, -1.0]], wheel: [0.37, 0.87, 0.17, 0.4], recline: 0.38, foot: 0.64 },
+  coupe: { body: [[-2.15, 0.56], [-2.12, 0.78], [-1.95, 0.84], [-1.25, 0.87], [0.85, 0.87], [1.2, 0.83], [2.05, 0.7], [2.15, 0.52]], cabin: [-1.22, 0.9, -0.5, 0.06, 1.36], wr: 0.34, sill: 0.26,
+    seats: [[0.38, 0.44, -0.18], [-0.38, 0.44, -0.18], [0.36, 0.48, -0.95], [-0.36, 0.48, -0.95]], wheel: [0.38, 0.72, 0.15, 0.5], recline: 0.45, foot: 0.74 },
+  van: { body: [[-2.45, 0.66], [-2.43, 1.02], [1.5, 1.02], [1.75, 1.0], [2.35, 0.94], [2.45, 0.64]], cabin: [-2.4, 1.52, -2.36, 0.86, 2.06], wr: 0.36, sill: 0.34,
+    seats: [[0.42, 0.9, 0.78], [-0.42, 0.9, 0.78], [0.42, 0.92, -0.35], [-0.42, 0.92, -0.35]], wheel: [0.42, 1.2, 1.12, 0.65], recline: 0.15, foot: 0.55 }
+};
+const carShape = t => CAR_SHAPES[CITY.CAR_TYPES[t].k];
+// height of the body's top edge at z along a car
+function carTopAt(K, zz) { const B = K.body; for (let i = 1; i < B.length; i++) if (zz <= B[i][0]) { const a = B[i - 1], b = B[i], k = (zz - a[0]) / (b[0] - a[0] || 1); return a[1] + (b[1] - a[1]) * k; } return B[B.length - 1][1]; }
+
+function carMesh(mb, gl, x, y, z, yaw, t, col, noWheels, inside) {
+  const T = CITY.CAR_TYPES[t], K = carShape(t), w = T.w, l = T.l, hw = w / 2;
+  const dark = shade(col, 0.55), trimC = 0x2b2d31, chrome = 0xb8bcc2, sill = K.sill, wr = K.wr;
+  const wb = l / 2 - (T.k === 'van' ? 0.72 : 0.78), wheels = [-wb, wb];
   mb.reset(); gl.reset();
   mb.push().at(x, y, z, yaw); gl.push().at(x, y, z, yaw);
-  const tire = 0x23242a, rim = 0xb5b8bd, wb = l / 2 - 0.78;
-  if (!noWheels) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    mb.push().at(sx * (w / 2 - 0.2), 0.34, sz * wb, 0, 0, sx > 0 ? -Math.PI / 2 : Math.PI / 2); // local +y points out of the car
-    mb.prism(0, -0.12, 0, 0.34, 0.34, 0.24, 8, tire);
-    mb.prism(0, 0.12, 0, 0.2, 0.2, 0.012, 8, rim);
+  // top of the body at any point along the car
+  const B = K.body;
+  const topAt = zz => { for (let i = 1; i < B.length; i++) if (zz <= B[i][0]) { const a = B[i - 1], b = B[i], k = (zz - a[0]) / (b[0] - a[0] || 1); return a[1] + (b[1] - a[1]) * k; } return B[B.length - 1][1]; };
+  // the bottom edge of the side: the sill, curving up over each wheel
+  const archR = wr + 0.07;
+  const botAt = zz => { for (const c of wheels) { const d = zz - c; if (Math.abs(d) < archR) return Math.max(sill, wr + Math.sqrt(archR * archR - d * d)); } return sill; };
+  // sample points along the car: the profile corners plus close steps round the arches
+  const zs = new Set(B.map(p => p[0]));
+  for (const c of wheels) for (let k = -6; k <= 6; k++) zs.add(c + archR * k / 6);
+  const Z = [...zs].filter(v => v >= -l / 2 && v <= l / 2).sort((a, b) => a - b);
+  const ch = 0.09; // rounded shoulder: the top edge is pulled in and down a little
+  for (let i = 0; i < Z.length - 1; i++) {
+    const z0 = Z[i], z1 = Z[i + 1], t0 = topAt(z0), t1 = topAt(z1), b0 = botAt(z0), b1 = botAt(z1);
+    for (const sx of [1, -1]) {
+      const X = sx * hw, Xi = sx * (hw - ch);
+      // side panel
+      if (sx < 0) mb.quad([X, b0, z0], [X, b1, z1], [X, t1 - ch * 0.6, z1], [X, t0 - ch * 0.6, z0], col);
+      else mb.quad([X, b1, z1], [X, b0, z0], [X, t0 - ch * 0.6, z0], [X, t1 - ch * 0.6, z1], col);
+      // shoulder
+      if (sx < 0) mb.quad([X, t0 - ch * 0.6, z0], [X, t1 - ch * 0.6, z1], [Xi, t1, z1], [Xi, t0, z0], shade(col, 1.06));
+      else mb.quad([X, t1 - ch * 0.6, z1], [X, t0 - ch * 0.6, z0], [Xi, t0, z0], [Xi, t1, z1], shade(col, 1.06));
+      // a dark rocker strip along the bottom, and the wheel well above the tyre
+      if (b0 === sill && b1 === sill) { if (sx < 0) mb.quad([X + 0.005, sill, z0], [X + 0.005, sill, z1], [X + 0.005, sill + 0.08, z1], [X + 0.005, sill + 0.08, z0], dark); else mb.quad([X - 0.005, sill, z1], [X - 0.005, sill, z0], [X - 0.005, sill + 0.08, z0], [X - 0.005, sill + 0.08, z1], dark); }
+      else { if (sx < 0) mb.quad([X, b1, z1], [X, b0, z0], [X - 0.32, b0, z0], [X - 0.32, b1, z1], 0x1d1e22); else mb.quad([X, b0, z0], [X, b1, z1], [X + 0.32, b1, z1], [X + 0.32, b0, z0], 0x1d1e22); }
+    }
+    // the top (bonnet, roof line under the cabin, boot)
+    mb.quad([-(hw - ch), t0, z0], [-(hw - ch), t1, z1], [hw - ch, t1, z1], [hw - ch, t0, z0], col);
+    // underside
+    mb.quad([-hw, sill, z0], [hw, sill, z0], [hw, sill, z1], [-hw, sill, z1], 0x1d1e22);
+  }
+  // nose and tail
+  const zf = l / 2, zr = -l / 2, tf = topAt(zf), tr = topAt(zr);
+  mb.quad([-hw, sill, zf], [hw, sill, zf], [hw, tf - ch * 0.6, zf], [-hw, tf - ch * 0.6, zf], col);
+  mb.quad([-hw, tf - ch * 0.6, zf], [hw, tf - ch * 0.6, zf], [hw - ch, tf, zf], [-(hw - ch), tf, zf], shade(col, 1.06));
+  mb.quad([hw, sill, zr], [-hw, sill, zr], [-hw, tr - ch * 0.6, zr], [hw, tr - ch * 0.6, zr], col);
+  mb.quad([hw, tr - ch * 0.6, zr], [-hw, tr - ch * 0.6, zr], [-(hw - ch), tr, zr], [hw - ch, tr, zr], shade(col, 1.06));
+  // bumpers, grille, plates
+  mb.box(0, sill - 0.02, zf - 0.04, w + 0.02, 0.24, 0.16, trimC); mb.box(0, sill - 0.02, zr + 0.04, w + 0.02, 0.24, 0.16, trimC);
+  mb.box(0, sill + 0.27, zf + 0.005, w * 0.42, 0.17, 0.02, 0x1b1c20, 'bn');
+  mb.box(0, sill + 0.02, zf + 0.05, 0.52, 0.12, 0.01, 0xf4f4f0, 'bn'); mb.box(0, sill + 0.34, zr - 0.012, 0.52, 0.12, 0.01, 0xf4f4f0, 'bs');
+  // lamps (the glowing faces are separate meshes on cars in play; parked ones get painted lenses)
+  const ly = carTopAt(K, zf - 0.06) - 0.13, ty = carTopAt(K, zr + 0.06) - 0.13;
+  for (const sx of [-1, 1]) { mb.box(sx * (hw - 0.3), ly, zf - 0.03, 0.4, 0.12, 0.08, 0xe8e4d4, 'bn'); mb.box(sx * (hw - 0.26), ty, zr + 0.03, 0.36, 0.12, 0.08, 0xb02a22, 'bs'); }
+  // door seams and handles
+  const [c0, c1, r0, r1, rh] = K.cabin, belt = topAt((c0 + c1) / 2);
+  const doors = T.k === 'coupe' ? [c1 - 0.05, c0 + 0.1] : T.k === 'van' ? [c1 - 0.05, c1 - 1.0, c0 + 0.6] : [c1 - 0.05, (c0 + c1) / 2 - 0.05, c0 + 0.15];
+  for (const sx of [1, -1]) for (const dz of doors) {
+    const X = sx * (hw + 0.004), b = botAt(dz);
+    if (sx < 0) mb.quad([X, b + 0.02, dz - 0.012], [X, b + 0.02, dz + 0.012], [X, belt - 0.06, dz + 0.012], [X, belt - 0.06, dz - 0.012], dark); else mb.quad([X, b + 0.02, dz + 0.012], [X, b + 0.02, dz - 0.012], [X, belt - 0.06, dz - 0.012], [X, belt - 0.06, dz + 0.012], dark);
+  }
+  for (const sx of [1, -1]) for (const dz of doors.slice(0, -1)) mb.box(sx * (hw + 0.012), belt - 0.18, dz - 0.25, 0.025, 0.04, 0.14, chrome);
+  // cabin: glass all round, painted pillars over it, the roof
+  const bw = hw - 0.07, rw = hw - (T.k === 'van' ? 0.1 : 0.22);
+  const glassC = PAL.glassDark;
+  for (const sx of [1, -1]) {
+    const P = [[sx * bw, belt, c0], [sx * bw, belt, c1], [sx * rw, rh, r1], [sx * rw, rh, r0]];
+    if (sx < 0) gl.quad(P[0], P[1], P[2], P[3], glassC); else gl.quad(P[1], P[0], P[3], P[2], glassC);
+  }
+  gl.quad([-bw, belt, c1], [bw, belt, c1], [rw, rh, r1], [-rw, rh, r1], glassC);           // windscreen
+  gl.quad([bw, belt, c0], [-bw, belt, c0], [-rw, rh, r0], [rw, rh, r0], glassC);           // rear window
+  mb.quad([-rw, rh, r0], [-rw, rh, r1], [rw, rh, r1], [rw, rh, r0], col);                // roof
+  mb.quad([-rw, rh, r0], [rw, rh, r0], [rw, rh - 0.05, r0 - 0.02], [-rw, rh - 0.05, r0 - 0.02], dark);
+  // pillars: A at the windscreen, B in the middle (not on vans), C at the back, sitting just outside the glass
+  const pill = (sx, za, zb, wdt) => {
+    const o = 0.012, X0 = sx * (bw + o), X1 = sx * (rw + o);
+    const a0 = [X0, belt, za - wdt], a1 = [X0, belt, za + wdt], b0 = [X1, rh, zb + wdt], b1 = [X1, rh, zb - wdt];
+    if (sx < 0) mb.quad(a0, a1, b0, b1, col); else mb.quad(a1, a0, b1, b0, col);
+  };
+  for (const sx of [1, -1]) {
+    pill(sx, c1 - 0.06, r1 - 0.04, 0.06); pill(sx, c0 + 0.08, r0 + 0.05, T.k === 'hatch' ? 0.16 : 0.09);
+    if (T.k !== 'van' && T.k !== 'coupe') { const zm = (c0 + c1) / 2 + 0.1, zt = (r0 + r1) / 2 + 0.06; pill(sx, zm, zt, 0.05); }
+  }
+  // wing mirrors
+  for (const sx of [1, -1]) { mb.box(sx * (hw + 0.09), belt - 0.02, c1 - 0.22, 0.14, 0.11, 0.16, col); mb.box(sx * (hw + 0.161), belt - 0.005, c1 - 0.22, 0.005, 0.08, 0.12, 0x6d8aa8, 'tbnsw'); }
+  // wheels (cars in play have their own, so they can turn and steer)
+  if (!noWheels) for (const sx of [-1, 1]) for (const wz of wheels) {
+    mb.push().at(sx * (hw - 0.17), wr, wz, 0, 0, sx > 0 ? -Math.PI / 2 : Math.PI / 2);
+    mb.prism(0, -0.11, 0, wr, wr, 0.22, 10, 0x23242a); mb.prism(0, 0.11, 0, wr * 0.6, wr * 0.6, 0.012, 10, chrome);
     mb.pop();
   }
-  const van = T.k === 'van', coupe = T.k === 'coupe', hatch = T.k === 'hatch';
-  const by = 0.3, bh = van ? 0.75 : 0.55;
-  mb.taper(0, by, 0, w, l, w - 0.06, l - 0.2, bh, col);
-  // wheel arches read as darker bands along the sill
-  mb.box(0, by, 0, w + 0.02, 0.12, l - 0.1, shade(col, 0.55), 'b');
-  const top = by + bh;
-  let cl, cz, ch, sl;
-  if (van) { cl = l * 0.8; cz = -0.2; ch = 0.85; sl = 0.3; } else if (coupe) { cl = l * 0.45; cz = -0.25; ch = 0.5; sl = 0.5; } else if (hatch) { cl = l * 0.55; cz = -0.3; ch = 0.62; sl = 0.35; } else { cl = l * 0.48; cz = -0.2; ch = 0.6; sl = 0.45; }
-  gl.taper(0, top, cz, w - 0.14, cl, w - 0.32, cl - sl * 2 + (van ? 0.2 : 0), ch, PAL.glassDark);
-  mb.taper(0, top + ch, cz, w - 0.3, cl - sl * 2 + (van ? 0.2 : 0) - 0.02, w - 0.36, cl - sl * 2 + (van ? 0.16 : -0.06), 0.07, col);
-  // pillars between the windows
-  for (const sx of [-1, 1]) mb.box(sx * (w / 2 - 0.12), top, cz, 0.05, ch * 0.98, 0.08, col, 'b');
-  // lights and bumpers
-  for (const sx of [-1, 1]) { mb.box(sx * (w / 2 - 0.3), top - 0.25, l / 2 - 0.02, 0.4, 0.15, 0.06, 0xfff2c0, 'b'); mb.box(sx * (w / 2 - 0.25), top - 0.25, -l / 2 + 0.02, 0.35, 0.14, 0.06, 0xd63031, 'b'); }
-  mb.box(0, 0.24, l / 2 + 0.02, w - 0.1, 0.2, 0.12, 0x8a8d92); mb.box(0, 0.24, -l / 2 - 0.02, w - 0.1, 0.2, 0.12, 0x8a8d92);
-  mb.box(0, top - 0.42, l / 2 + 0.01, w * 0.45, 0.14, 0.04, 0x2b2d31, 'b'); // grille
-  for (const sx of [-1, 1]) mb.box(sx * (w / 2 + 0.05), top + 0.1, cz + cl / 2 - 0.15, 0.1, 0.08, 0.16, col); // mirrors
+  // the inside: floor, seats, dashboard, the door cards (so you do not see through the doors from inside)
+  if (inside) {
+    const I = inside, seatC = 0x3a3d44, dash = 0x26282d;
+    I.reset(); I.push().at(x, y, z, yaw);
+    I.span(-hw + 0.08, sill - 0.02, c0 + 0.05, hw - 0.08, sill + 0.02, c1, 0x2c2e33, 'b');
+    for (const sx of [1, -1]) { const X = sx * (hw - 0.03); if (sx < 0) I.quad([X, sill + 0.05, c1], [X, sill + 0.05, c0], [X, belt, c0], [X, belt, c1], 0x45474e); else I.quad([X, sill + 0.05, c0], [X, sill + 0.05, c1], [X, belt, c1], [X, belt, c0], 0x45474e); }
+    I.span(-bw + 0.05, belt - 0.32, c1 - 0.42, bw - 0.05, belt + 0.02, c1 - 0.02, dash, 'b');
+    K.seats.forEach((st, i) => {
+      if (i >= 2 && T.k === 'coupe') { /* small back bench */ }
+      const [sx, sy, sz] = st, cw = 0.48;
+      I.box(sx, sy - 0.16, sz + 0.02, cw, 0.12, 0.5, seatC);                     // cushion
+      I.push().at(sx, sy - 0.08, sz - 0.24, 0, -K.recline - 0.12);
+      I.box(0, 0, 0, cw, 0.62, 0.11, shade(seatC, 1.1));                           // back
+      I.box(0, 0.62, 0.0, 0.28, 0.18, 0.1, shade(seatC, 1.1));                     // head rest
+      I.pop();
+    });
+    I.pop();
+  }
   mb.pop(); gl.pop();
+}
+
+// the steering wheel as its own little mesh, so it can turn; centred on the hub, rim in its local x-y plane
+function steeringWheel() {
+  const mb = new MB(), r = 0.19, n = 14, c = 0x1d1e22;
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; mb.push().at(Math.sin(a) * r, Math.cos(a) * r, 0, 0, 0, -a); mb.box(0, -0.045, 0, 0.03, 0.09, 0.035, c); mb.pop(); }
+  mb.box(0, -0.04, 0, 0.09, 0.08, 0.05, 0x303238); mb.box(-0.09, -0.015, 0, 0.18, 0.03, 0.025, c); mb.box(0.09, -0.015, 0, 0.18, 0.03, 0.025, c); mb.box(0, -0.18, 0, 0.03, 0.14, 0.025, c);
+  return mb.geometry();
 }
 'use strict';
 /* ================= CITY: screens =================
@@ -1429,7 +1697,7 @@ const Game = {
     GFX.init($('game'));
     Input.init(GFX.renderer.domElement);
     CityView.build(1);
-    Cam.init(CityView.world); Net.world = CityView.world;
+    Cam.init(CityView.world); Net.world = CityView.world; Person.world = CityView.world;
     UI.init();
     this.spot = CITY.spawn(CityView.city, () => 0.4);
     this.preview(UI.look);
@@ -1459,7 +1727,7 @@ const Game = {
   join(url, name, look) {
     Net.connect(url, { name, look }, {
       welcome: m => {
-        if (m.seed !== CityView.seed) { CityView.hiddenParked = []; CityView.build(m.seed); Cam.init(CityView.world); Net.world = CityView.world; }
+        if (m.seed !== CityView.seed) { CityView.hiddenParked = []; CityView.build(m.seed); Cam.init(CityView.world); Net.world = CityView.world; Person.world = CityView.world; }
         for (const i of m.pk || []) CityView.hideParked(i);
         this.hour = m.h; Sky.apply(this.hour);
         this.preview(null);
@@ -1481,6 +1749,8 @@ const Game = {
       pk: m => CityView.hideParked(m.i),
       pu: m => { if (m.id === Net.id) return; const p = this.who(m.id); if (p) p.punch(m.side); },
       hit: m => { const p = this.who(m.id); if (p) p.flinch(); if (m.id === Net.id) this.shake = Math.max(this.shake, 0.25); },
+      // knocked over: the body goes limp with the blow's direction and force
+      down: m => { const p = this.who(m.id); if (p) p.push = new V3(m.dx * m.sp, 1.5 + m.sp * 0.35, m.dz * m.sp); if (m.id === Net.id) this.shake = Math.max(this.shake, 0.5); },
       crash: m => { const d = Math.hypot(m.x - this.view.x, m.z - this.view.z); if (d < 25) this.shake = Math.max(this.shake, m.k * (1 - d / 25) * 0.6); },
       veh: m => { if (m.id) { Cam.want = 7.5; this.fightUntil = 0; } else { Cam.want = 6; } },
       fail: reason => { this.mode = 'creator'; UI.failed(reason); },
@@ -1519,10 +1789,12 @@ const Game = {
     if (Net.mode === 'drive') { const v = this.view; return { x: v.x, y: v.y, z: v.z, yaw: v.yaw, sp: v.vx * Math.sin(v.yaw) + v.vz * Math.cos(v.yaw), steer: v.steer }; }
     return Net.sampleCar(o);
   },
-  // a seat in a car, in the world
-  seatAt(carId, car, seat, h) {
-    const cv = CarViews.views.get(carId), s = cv ? cv.seatPos(seat) : [0.4, 0.72, 0.12], c = Math.cos(car.yaw), sn = Math.sin(car.yaw);
-    return { x: car.x + c * s[0] + sn * s[2], y: (car.y || 0) + s[1] - 0.925 * h, z: car.z - sn * s[0] + c * s[2], yaw: car.yaw, seat: 1, g: 1, vx: 0, vz: 0 };
+  // put a person in their seat (inside the car's own model), or back on the street
+  sit(p, carId, seat, dt) {
+    const cv = carId ? CarViews.views.get(carId) : null;
+    if (cv) { cv.seat(p, seat, dt); return true; }
+    if (p.root.parent !== GFX.scene) GFX.scene.add(p.root);
+    return false;
   },
   tickNet(dt, frozen) {
     if (!Net.me) return;
@@ -1556,26 +1828,25 @@ const Game = {
     const h = this.myLook ? this.myLook.height : 1;
     // me: walking, or sat in a car
     const car = Net.veh ? this.myCar() : null;
+    CarViews.update(dt, car || v, Net.mode === 'drive' ? v : null);
+    // driving: brake lights when braking
+    this.view.braking = mode === 'drive' && (inp.hb || (inp.th < 0 && (v.vx * Math.sin(v.yaw) + v.vz * Math.cos(v.yaw)) > 0.5));
     if (this.me) {
-      if (car) this.me.update(dt, this.seatAt(Net.veh, car, Net.seat, h));
-      else this.me.update(dt, Object.assign({}, v, { guard: fighting || (Net.status[1] & 1), down: Net.status[1] & 2 }));
+      if (!(car && this.sit(this.me, Net.veh, Net.seat, dt))) { this.sit(this.me, 0); this.me.update(dt, Object.assign({}, v, { guard: fighting || (Net.status[1] & 1), down: Net.status[1] & 2 })); }
     }
     // other players, on foot or in their seats
     for (const [id, o] of Net.others) {
       const p = this.people.get(id); if (!p) continue;
       const st = Net.sample(o);
-      if (st.veh) {
-        const co = Net.cars.get(st.veh), cs = co && Net.sampleCar(co);
-        if (cs) { p.update(dt, this.seatAt(st.veh, cs, st.seat, p.look.height)); continue; }
-      }
+      if (st.veh && this.sit(p, st.veh, st.seat, dt)) continue;
+      this.sit(p, 0);
       p.update(dt, st);
     }
     const camAt = car || v;
     Crowd.update(dt, camAt);
-    CarViews.update(dt, camAt, Net.mode === 'drive' ? v : null);
     if (!frozen) {
       if (car) { Cam.chase(dt, car.yaw, car.sp || 0); Cam.update(dt, car, 1.35); }
-      else Cam.update(dt, v, 1.55 * h);
+      else Cam.update(dt, v, 1.42 * h);
       if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 1.5); const k = this.shake * 0.15; GFX.camera.position.x += (Math.random() - 0.5) * k; GFX.camera.position.y += (Math.random() - 0.5) * k; }
       GFX.follow(camAt);
     }
@@ -1657,49 +1928,86 @@ const Crowd = {
 };
 
 /* ---------- cars ---------- */
-const CAR_GLASS = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.55, depthWrite: false });
-const CAR_GLOW = { head: new THREE.MeshBasicMaterial({ color: 0xfff2c0, toneMapped: false }), tail: new THREE.MeshBasicMaterial({ color: 0xff3020, toneMapped: false }) };
-const WHEEL_GEO = (() => { const mb = new MB(); mb.at(0, 0, 0, 0, 0, Math.PI / 2); mb.prism(0, -0.12, 0, 0.34, 0.34, 0.24, 8, 0x23242a); mb.prism(0, 0.12, 0, 0.2, 0.2, 0.012, 8, 0xb5b8bd); mb.reset(); mb.at(0, 0, 0, 0, 0, -Math.PI / 2); mb.prism(0, 0.11, 0, 0.34, 0.34, 0.01, 8, 0x23242a); mb.prism(0, 0.12, 0, 0.2, 0.2, 0.012, 8, 0xb5b8bd); return mb.geometry(); })();
+const CAR_GLASS = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.42, depthWrite: false });
+const CAR_GLOW = { head: new THREE.MeshBasicMaterial({ color: 0xfff2c0, toneMapped: false }), tail: new THREE.MeshBasicMaterial({ color: 0x7a1810, toneMapped: false }) };
+const WHEEL_GEO = {};
+const wheelGeo = wr => {
+  if (WHEEL_GEO[wr]) return WHEEL_GEO[wr];
+  const mb = new MB(), tyre = 0x23242a, rim = 0xb5b8bd;
+  // a tyre with a rim on each side; the axle is along x
+  mb.at(0, 0, 0, 0, 0, Math.PI / 2); mb.prism(0, -0.11, 0, wr, wr, 0.22, 12, tyre); mb.prism(0, 0.11, 0, wr * 0.62, wr * 0.62, 0.012, 10, rim);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; mb.push().at(Math.sin(a) * wr * 0.32, 0.123, Math.cos(a) * wr * 0.32); mb.box(0, 0, 0, 0.05, 0.006, 0.05, 0x8a8d92); mb.pop(); }
+  mb.reset(); mb.at(0, 0, 0, 0, 0, -Math.PI / 2); mb.prism(0, 0.1, 0, wr, wr, 0.01, 12, tyre); mb.prism(0, 0.11, 0, wr * 0.62, wr * 0.62, 0.012, 10, rim);
+  return (WHEEL_GEO[wr] = mb.geometry());
+};
+const WHEEL_RIM = steeringWheel();
 
 class CarView {
   constructor(info) {
-    const T = this.T = CITY.CAR_TYPES[info.t];
+    const T = this.T = CITY.CAR_TYPES[info.t], K = this.K = carShape(info.t);
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body);
-    const mb = new MB(), gl = new MB();
-    carMesh(mb, gl, 0, 0, 0, 0, info.t, CITY.CAR_COLORS[info.c], true);
+    const mb = new MB(), gl = new MB(), inside = new MB();
+    carMesh(mb, gl, 0, 0, 0, 0, info.t, CITY.CAR_COLORS[info.c], true, inside);
     const m = new THREE.Mesh(mb.geometry(), MAT.solid); m.castShadow = true; m.receiveShadow = true; this.body.add(m);
+    const ins = new THREE.Mesh(inside.geometry(), MAT.solid); ins.receiveShadow = true; this.body.add(ins);
     const g = new THREE.Mesh(gl.geometry(), CAR_GLASS); g.renderOrder = 2; this.body.add(g);
-    // lamps that glow: headlights at the front, tail lights behind
-    const by = T.k === 'van' ? 0.3 + 0.75 : 0.3 + 0.55;
+    // steering wheel on its column, tilted toward the driver
+    const [wx, wy, wz, tilt] = K.wheel;
+    this.wheelMount = new THREE.Group(); this.wheelMount.position.set(wx, wy, wz); this.wheelMount.rotation.x = tilt; // top of the rim leans toward the dashboard this.body.add(this.wheelMount);
+    this.wheelRim = new THREE.Mesh(WHEEL_RIM, MAT.solid); this.wheelMount.add(this.wheelRim);
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.4), MAT.solid); col.position.set(0, 0, 0.22); col.material = new THREE.MeshStandardMaterial({ color: linColor(0x1d1e22), roughness: 0.7 }); this.wheelMount.add(col); // the column into the dash
+    // lamps that glow: headlights at the front, tail lights behind (their own material, so brakes can light them)
+    this.tailMat = CAR_GLOW.tail.clone();
+    const zf = T.l / 2, zr = -T.l / 2, ly = carTopAt(K, zf - 0.06) - 0.13, ty = carTopAt(K, zr + 0.06) - 0.13;
     for (const sx of [-1, 1]) {
-      const h = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.02), CAR_GLOW.head); h.position.set(sx * (T.w / 2 - 0.3), by - 0.18, T.l / 2 + 0.02); this.body.add(h);
-      const t = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.12, 0.02), CAR_GLOW.tail); t.position.set(sx * (T.w / 2 - 0.25), by - 0.18, -T.l / 2 - 0.02); this.body.add(t);
+      const h = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.11, 0.02), CAR_GLOW.head); h.position.set(sx * (T.w / 2 - 0.3), ly + 0.06, zf + 0.015); this.body.add(h);
+      const t = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.11, 0.02), this.tailMat); t.position.set(sx * (T.w / 2 - 0.26), ty + 0.06, zr - 0.015); this.body.add(t);
     }
     this.wheels = [];
-    const wb = T.l / 2 - 0.78;
+    const wb = T.l / 2 - (T.k === 'van' ? 0.72 : 0.78);
     for (const sx of [-1, 1]) for (const sz of [1, -1]) {
-      const hub = new THREE.Group(); hub.position.set(sx * (T.w / 2 - 0.2), 0.34, sz * wb); this.root.add(hub);
-      const w = new THREE.Mesh(WHEEL_GEO, MAT.solid); w.castShadow = true; hub.add(w);
+      const hub = new THREE.Group(); hub.position.set(sx * (T.w / 2 - 0.17), K.wr, sz * wb); this.root.add(hub);
+      const w = new THREE.Mesh(wheelGeo(K.wr), MAT.solid); w.castShadow = true; hub.add(w);
       this.wheels.push({ hub, w, front: sz > 0 });
     }
-    this.spin = 0; this.pitch = 0; this.roll = 0; this.lastSp = 0; this.lastYaw = null;
+    this.spin = 0; this.pitch = 0; this.roll = 0; this.lastSp = 0; this.lastYaw = null; this.steer = 0; this.brake = 0;
     this.driver = null; this.npcLook = info.npc;
-    this.riders = new Map();
     GFX.scene.add(this.root);
   }
   dispose() {
-    this.root.traverse(o => { if (o.geometry && o.geometry !== WHEEL_GEO) o.geometry.dispose(); });
+    // anyone sat inside goes back to the street before the car goes away
+    for (const c of [...this.body.children]) if (c.userData.person && c.userData.person !== this.driver) GFX.scene.add(c);
+    this.root.traverse(o => { if (o.geometry && !Object.values(WHEEL_GEO).includes(o.geometry) && o.geometry !== WHEEL_RIM) o.geometry.dispose(); });
+    this.tailMat.dispose();
     if (this.driver) this.driver.dispose();
     GFX.scene.remove(this.root);
   }
-  // where a seat is, in the car: driver front left, passenger front right, two behind
-  seatPos(seat) { return [seat === 0 || seat === 2 ? 0.4 : -0.4, 0.72, seat >= 2 ? -0.75 : 0.12]; }
+  // hip point of a seat in the car: driver front left, passenger front right, two behind
+  seatPos(seat) { return this.K.seats[seat] || this.K.seats[0]; }
+  // where the hands go on the wheel (world space): the -x hand at ten to, the +x hand at ten past, turning with the wheel
+  grips() {
+    this.wheelMount.updateMatrixWorld(true);
+    const r = 0.18, a = Math.PI / 3;
+    const t = this.wheelRim.rotation.z, c = Math.cos(t), s = Math.sin(t);
+    return [[-Math.sin(a) * r, Math.cos(a) * r], [Math.sin(a) * r, Math.cos(a) * r]].map(([x, y]) => this.wheelMount.localToWorld(new V3(x * c - y * s, x * s + y * c, 0)));
+  }
+  // put a person in a seat (they ride in the car's body, so they lean with it)
+  seat(person, seat, dt) {
+    if (person.root.parent !== this.body) { this.body.add(person.root); person.root.userData.person = person; }
+    const s = this.seatPos(seat), S = person.S || 1, K = this.K;
+    // feet flat on the floor in the footwell ahead of the seat
+    const fz = s[2] + (seat < 2 ? K.foot : K.foot * 0.75), fy = K.sill + 0.02;
+    this.body.updateMatrixWorld(true);
+    const feet = [new V3(s[0] - 0.11, fy, fz), new V3(s[0] + 0.11, fy, fz)].map(v => this.body.localToWorld(v));
+    person.update(dt, { x: s[0], y: s[1] - 0.925 * S, z: s[2], yaw: 0, seat: 1, g: 1, vx: 0, vz: 0, recline: K.recline, reach: seat === 0 ? this.grips() : null, feet });
+  }
   update(dt, st, camDist) {
-    const T = this.T;
     this.root.position.set(st.x, st.y || 0, st.z); this.root.rotation.y = st.yaw;
     const sp = st.sp;
-    this.spin += sp * dt / 0.34;
-    for (const w of this.wheels) { w.w.rotation.x = this.spin; w.hub.rotation.y = w.front ? st.steer : 0; }
+    this.spin += sp * dt / this.K.wr;
+    this.steer += ((st.steer || 0) - this.steer) * Math.min(1, dt * 12);
+    for (const w of this.wheels) { w.w.rotation.x = this.spin; w.hub.rotation.y = w.front ? this.steer : 0; }
+    this.wheelRim.rotation.z = -this.steer * 5.5;
     // the body leans: back under acceleration, forward under braking, out of a corner
     let yr = 0; if (this.lastYaw != null) { let d = st.yaw - this.lastYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yr = d / Math.max(dt, 1e-3); }
     this.lastYaw = st.yaw;
@@ -1707,10 +2015,14 @@ class CarView {
     this.pitch += (clamp(-acc * 0.006, -0.05, 0.05) - this.pitch) * Math.min(1, dt * 6);
     this.roll += (clamp(yr * sp * 0.0035, -0.06, 0.06) - this.roll) * Math.min(1, dt * 6);
     this.body.rotation.set(this.pitch, 0, this.roll);
+    // brake lights when slowing hard (or holding the brake), dim tail lights otherwise
+    const braking = st.braking != null ? st.braking : (sp > 0.5 && acc < -1.5);
+    this.brake += ((braking ? 1 : 0) - this.brake) * Math.min(1, dt * 12);
+    const n = Sky.night; this.tailMat.color.setRGB(0.45 + n * 0.6 + this.brake * 1.6, 0.08 + this.brake * 0.15, 0.06 + this.brake * 0.1);
     // a citizen at the wheel, drawn only up close
     if (this.npcLook && st.driver === -1) {
       if (!this.driver && camDist < 55) { this.driver = new Person(this.npcLook); this.body.add(this.driver.root); }
-      if (this.driver) { this.driver.root.visible = camDist < 70; const s = this.seatPos(0); this.driver.update(dt, { x: s[0], y: s[1] - 0.925 * this.driver.look.height, z: s[2], yaw: 0, seat: 1, g: 1 }); }
+      if (this.driver) { this.driver.root.visible = camDist < 70; if (camDist < 70) this.seat(this.driver, 0, dt); }
     } else if (this.driver) { this.driver.dispose(); this.driver = null; this.npcLook = null; }
   }
 }
@@ -1724,7 +2036,7 @@ const CarViews = {
     for (const [id, v] of this.views) {
       const o = Net.cars.get(id); if (!o) { this.remove(id); continue; }
       let st;
-      if (id === Net.veh && Net.mode === 'drive' && mine) st = { x: mine.x, y: mine.y, z: mine.z, yaw: mine.yaw, sp: mine.vx * Math.sin(mine.yaw) + mine.vz * Math.cos(mine.yaw), steer: mine.steer, driver: Net.id };
+      if (id === Net.veh && Net.mode === 'drive' && mine) st = { x: mine.x, y: mine.y, z: mine.z, yaw: mine.yaw, sp: mine.vx * Math.sin(mine.yaw) + mine.vz * Math.cos(mine.yaw), steer: mine.steer, driver: Net.id, braking: mine.braking };
       else st = Net.sampleCar(o);
       if (!st) continue;
       v.update(dt, st, Math.hypot(st.x - cam.x, st.z - cam.z));

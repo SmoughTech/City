@@ -16,6 +16,7 @@ core/                         the engine: kept free of anything City-specific, s
   client/k4_input.js          keys, mouse, pointer lock
   client/k5_camera.js         third-person camera with wall avoidance
   client/k6_net.js            network client: prediction, reconciliation, interpolation
+  client/k7_ragdoll.js        ragdolls (Verlet points and sticks) and two-bone reach for hands and feet
 shared/city.js                the game's shared rules: protocol number, city layout from a seed, ground and walls, look options
 server/server.js              the game server (plugs into core/server/hub.js): players, clock, what each player is sent
 server/life.js                citizens: homes, jobs, schedules, pavement routes and crossings

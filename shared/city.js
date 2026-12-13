@@ -4,7 +4,7 @@
   const C = factory();
   if (typeof module === 'object' && module.exports) module.exports = C; else root.CITY = C;
 })(typeof self !== 'undefined' ? self : this, function () {
-  const PROTOCOL = 2;
+  const PROTOCOL = 3;
 
   /* ---------- grid ---------- */
   const ROAD = 12;          // kerb to kerb: two driving lanes and a parking lane each side

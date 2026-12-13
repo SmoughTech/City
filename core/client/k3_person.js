@@ -3,6 +3,7 @@
    A low-poly person built from a look (skin, hair, clothes, height, build) with a walk / run / jump cycle.
    Each limb is its own small mesh on a joint, so the whole body bends from a handful of angles. */
 const PERSON_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+const PERSON_SCALE = 0.9; // people are built about 1.95 m tall; this brings an average one to about 1.75 m, in proportion with cars and doors
 
 class Person {
   constructor(look, opts = {}) {
@@ -16,6 +17,7 @@ class Person {
   }
   dispose() {
     this.root.traverse(o => { if (o.geometry && o.geometry.dispose) o.geometry.dispose(); if (o.material && o.material.map && o.material.map.dispose) { o.material.map.dispose(); o.material.dispose(); } });
+    if (this.ragRoot && this.ragRoot.parent) this.ragRoot.parent.remove(this.ragRoot);
     if (this.root.parent) this.root.parent.remove(this.root);
   }
   part(parent, build, x, y, z) {
@@ -31,7 +33,7 @@ class Person {
     const fem = l.body === 1, w = l.build, sleeve = topK === 'tank top' ? 0 : topK === 't-shirt' ? 1 : 2;
     const legSkin = botK === 'shorts' ? 1 : botK === 'skirt' ? 2 : 0; // shins, or the whole leg below the skirt
     const sh = (fem ? 0.185 : 0.215) * w, hip = (fem ? 0.15 : 0.135) * w;
-    const B = this.body = new THREE.Group(); B.scale.setScalar(l.height); this.root.add(B);
+    const S = this.S = l.height * PERSON_SCALE; const B = this.body = new THREE.Group(); B.scale.setScalar(S); this.root.add(B);
     const j = this.j = {};
     const legY = 0.925;
     j.hips = this.part(B, mb => {
@@ -73,7 +75,7 @@ class Person {
     if (this.far) { this.far.geometry.dispose(); this.root.remove(this.far); }
     if (this.lod) {
       const mb = new MB(), H = 0.925;
-      mb.scale(l.height, l.height, l.height);
+      mb.scale(S, S, S);
       for (const sd of [-1, 1]) { mb.box(sd * hip * 0.68, 0.04, 0.02, 0.15 * w, H - 0.04, 0.17 * w, legSkin ? skin : bot); mb.box(sd * hip * 0.68, 0, 0.06, 0.14, 0.09, 0.27, shoe); }
       mb.taper(0, H - 0.1, 0, hip * 2 + 0.07, 0.24 * w, sh * 2 + 0.08, 0.26 * w, 0.7, top);
       for (const sd of [-1, 1]) mb.box(sd * (sh + 0.06), H + 0.05, 0, 0.12 * w, 0.52, 0.13 * w, sleeve === 2 ? top : skin);
@@ -114,16 +116,19 @@ class Person {
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, 128, 33);
     const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding;
     const sp = this.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, toneMapped: false, transparent: true }));
-    sp.scale.set(1.1, 0.275, 1); sp.position.y = 2.15 * this.look.height; sp.renderOrder = 5;
+    sp.scale.set(1.1, 0.275, 1); sp.position.y = 2.15 * this.S; sp.renderOrder = 5;
     this.root.add(sp);
   }
   // far away: one cheap mesh and no animation
-  setFar(f) { if (!this.lod || f === this.isFar) return; this.isFar = f; this.body.visible = !f; this.far.visible = f; }
+  setFar(f) { if (!this.lod || f === this.isFar) return; if (f && this.rag) this.getUp(); this.isFar = f; this.body.visible = !f; this.far.visible = f; }
   punch(side) { this.pose.punch = 1; this.pose.side = side; }
   flinch() { this.pose.flinch = 1; }
   // st: {x, y, z, yaw, vx, vz, g, guard, down, seat}; called every frame
   update(dt, st) {
     this.t += dt;
+    // knocked down: go limp (needs Person.world for the ground); back up when the server says so
+    if (st.down && !this.rag && !this.isFar && Person.world) { this.ragdoll(Person.world, this.push || new V3(Math.sin(this.yaw) * -1.5, 1, Math.cos(this.yaw) * -1.5)); this.push = null; }
+    if (this.rag) { if (st.down) { this.ragUpdate(dt); return; } this.getUp(); }
     this.root.position.set(st.x, st.y, st.z);
     let d = st.yaw - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     this.yaw += d * Math.min(1, dt * (st.seat ? 30 : 14));
@@ -166,18 +171,24 @@ class Person {
     if (st8 > 0.01) {
       j.hipL.rotation.x = lerp(j.hipL.rotation.x, -1.45, st8); j.hipR.rotation.x = lerp(j.hipR.rotation.x, -1.45, st8);
       j.knL.rotation.x = lerp(j.knL.rotation.x, 1.35, st8); j.knR.rotation.x = lerp(j.knR.rotation.x, 1.35, st8);
-      lx = lerp(lx, -1.05, st8); rx = lerp(rx, -1.05, st8); lz = lerp(lz, 0.12, st8); rz = lerp(rz, -0.12, st8); le = lerp(le, -0.55, st8); re = lerp(re, -0.55, st8);
+      lx = lerp(lx, -0.45, st8); rx = lerp(rx, -0.45, st8); lz = lerp(lz, 0.1, st8); rz = lerp(rz, -0.1, st8); le = lerp(le, -1.15, st8); re = lerp(re, -1.15, st8); // hands in the lap (a driver's reach for the wheel below)
     }
-    j.shL.rotation.x = lx; j.shR.rotation.x = rx; j.shL.rotation.z = lz; j.shR.rotation.z = rz; j.elL.rotation.x = le; j.elR.rotation.x = re;
+    j.shL.rotation.set(lx, 0, lz); j.shR.rotation.set(rx, 0, rz); j.elL.rotation.set(le, 0, 0); j.elR.rotation.set(re, 0, 0);
     // body: bob with each step, lean into a run, twist a little; flinch back when hit; twist into a punch
     j.hips.position.y = 0.925 + (Math.abs(c) * 0.045 * move * ground - 0.02 * B.run - B.air * 0.05) * (1 - st8);
-    j.chest.rotation.x = 0.08 * B.run + 0.04 * move + B.air * 0.1 + g * 0.12 - P.flinch * 0.35;
+    j.chest.rotation.x = 0.08 * B.run + 0.04 * move + B.air * 0.1 + g * 0.12 - P.flinch * 0.35 - st8 * (st.recline || 0.18);
     j.chest.rotation.y = s * 0.12 * A + (P.punch > 0 ? (P.side ? 0.35 : -0.35) * Math.sin(Math.PI * (1 - P.punch)) : 0);
     j.hips.rotation.y = -s * 0.08 * A;
     j.chest.scale.y = 1 + breathe * 0.5;
     // knocked over: the whole body tips back onto the ground
     const dn = P.down;
     this.body.rotation.x = -1.5 * dn; this.body.position.y = 0.16 * dn;
+    // hands on the wheel: reach for the two grips
+    if ((st.reach || st.feet) && st8 > 0.9) {
+      this.root.updateMatrixWorld(true);
+      if (st.reach) { this.reach('L', st.reach[0]); this.reach('R', st.reach[1]); }
+      if (st.feet) { this.reachLeg('L', st.feet[0]); this.reachLeg('R', st.feet[1]); }
+    }
     if (dn > 0.01) { j.shL.rotation.z = lerp(j.shL.rotation.z, -1.2, dn); j.shR.rotation.z = lerp(j.shR.rotation.z, 1.2, dn); j.hipL.rotation.x = lerp(j.hipL.rotation.x, 0.1, dn); j.hipR.rotation.x = lerp(j.hipR.rotation.x, -0.2, dn); j.knL.rotation.x *= 1 - dn * 0.7; j.knR.rotation.x = lerp(j.knR.rotation.x, 0.6, dn); }
   }
 }

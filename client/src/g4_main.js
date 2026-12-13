@@ -8,7 +8,7 @@ const Game = {
     GFX.init($('game'));
     Input.init(GFX.renderer.domElement);
     CityView.build(1);
-    Cam.init(CityView.world); Net.world = CityView.world;
+    Cam.init(CityView.world); Net.world = CityView.world; Person.world = CityView.world;
     UI.init();
     this.spot = CITY.spawn(CityView.city, () => 0.4);
     this.preview(UI.look);
@@ -38,7 +38,7 @@ const Game = {
   join(url, name, look) {
     Net.connect(url, { name, look }, {
       welcome: m => {
-        if (m.seed !== CityView.seed) { CityView.hiddenParked = []; CityView.build(m.seed); Cam.init(CityView.world); Net.world = CityView.world; }
+        if (m.seed !== CityView.seed) { CityView.hiddenParked = []; CityView.build(m.seed); Cam.init(CityView.world); Net.world = CityView.world; Person.world = CityView.world; }
         for (const i of m.pk || []) CityView.hideParked(i);
         this.hour = m.h; Sky.apply(this.hour);
         this.preview(null);
@@ -60,6 +60,8 @@ const Game = {
       pk: m => CityView.hideParked(m.i),
       pu: m => { if (m.id === Net.id) return; const p = this.who(m.id); if (p) p.punch(m.side); },
       hit: m => { const p = this.who(m.id); if (p) p.flinch(); if (m.id === Net.id) this.shake = Math.max(this.shake, 0.25); },
+      // knocked over: the body goes limp with the blow's direction and force
+      down: m => { const p = this.who(m.id); if (p) p.push = new V3(m.dx * m.sp, 1.5 + m.sp * 0.35, m.dz * m.sp); if (m.id === Net.id) this.shake = Math.max(this.shake, 0.5); },
       crash: m => { const d = Math.hypot(m.x - this.view.x, m.z - this.view.z); if (d < 25) this.shake = Math.max(this.shake, m.k * (1 - d / 25) * 0.6); },
       veh: m => { if (m.id) { Cam.want = 7.5; this.fightUntil = 0; } else { Cam.want = 6; } },
       fail: reason => { this.mode = 'creator'; UI.failed(reason); },
@@ -98,10 +100,12 @@ const Game = {
     if (Net.mode === 'drive') { const v = this.view; return { x: v.x, y: v.y, z: v.z, yaw: v.yaw, sp: v.vx * Math.sin(v.yaw) + v.vz * Math.cos(v.yaw), steer: v.steer }; }
     return Net.sampleCar(o);
   },
-  // a seat in a car, in the world
-  seatAt(carId, car, seat, h) {
-    const cv = CarViews.views.get(carId), s = cv ? cv.seatPos(seat) : [0.4, 0.72, 0.12], c = Math.cos(car.yaw), sn = Math.sin(car.yaw);
-    return { x: car.x + c * s[0] + sn * s[2], y: (car.y || 0) + s[1] - 0.925 * h, z: car.z - sn * s[0] + c * s[2], yaw: car.yaw, seat: 1, g: 1, vx: 0, vz: 0 };
+  // put a person in their seat (inside the car's own model), or back on the street
+  sit(p, carId, seat, dt) {
+    const cv = carId ? CarViews.views.get(carId) : null;
+    if (cv) { cv.seat(p, seat, dt); return true; }
+    if (p.root.parent !== GFX.scene) GFX.scene.add(p.root);
+    return false;
   },
   tickNet(dt, frozen) {
     if (!Net.me) return;
@@ -135,26 +139,25 @@ const Game = {
     const h = this.myLook ? this.myLook.height : 1;
     // me: walking, or sat in a car
     const car = Net.veh ? this.myCar() : null;
+    CarViews.update(dt, car || v, Net.mode === 'drive' ? v : null);
+    // driving: brake lights when braking
+    this.view.braking = mode === 'drive' && (inp.hb || (inp.th < 0 && (v.vx * Math.sin(v.yaw) + v.vz * Math.cos(v.yaw)) > 0.5));
     if (this.me) {
-      if (car) this.me.update(dt, this.seatAt(Net.veh, car, Net.seat, h));
-      else this.me.update(dt, Object.assign({}, v, { guard: fighting || (Net.status[1] & 1), down: Net.status[1] & 2 }));
+      if (!(car && this.sit(this.me, Net.veh, Net.seat, dt))) { this.sit(this.me, 0); this.me.update(dt, Object.assign({}, v, { guard: fighting || (Net.status[1] & 1), down: Net.status[1] & 2 })); }
     }
     // other players, on foot or in their seats
     for (const [id, o] of Net.others) {
       const p = this.people.get(id); if (!p) continue;
       const st = Net.sample(o);
-      if (st.veh) {
-        const co = Net.cars.get(st.veh), cs = co && Net.sampleCar(co);
-        if (cs) { p.update(dt, this.seatAt(st.veh, cs, st.seat, p.look.height)); continue; }
-      }
+      if (st.veh && this.sit(p, st.veh, st.seat, dt)) continue;
+      this.sit(p, 0);
       p.update(dt, st);
     }
     const camAt = car || v;
     Crowd.update(dt, camAt);
-    CarViews.update(dt, camAt, Net.mode === 'drive' ? v : null);
     if (!frozen) {
       if (car) { Cam.chase(dt, car.yaw, car.sp || 0); Cam.update(dt, car, 1.35); }
-      else Cam.update(dt, v, 1.55 * h);
+      else Cam.update(dt, v, 1.42 * h);
       if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 1.5); const k = this.shake * 0.15; GFX.camera.position.x += (Math.random() - 0.5) * k; GFX.camera.position.y += (Math.random() - 0.5) * k; }
       GFX.follow(camAt);
     }

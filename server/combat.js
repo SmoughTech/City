@@ -62,7 +62,7 @@ function Combat(ctx) {
     } else {
       v.down = t + 4.5; v.hp = 0; v.s.vx = dx * speed * 0.7; v.s.vz = dz * speed * 0.7; v.combatUntil = 0;
     }
-    ev({ t: 'down', id: v.id }, isN ? v.x : v.s.x, isN ? v.z : v.s.z);
+    ev({ t: 'down', id: v.id, dx: Math.round(dx * 100) / 100, dz: Math.round(dz * 100) / 100, sp: Math.round(speed * 10) / 10 }, isN ? v.x : v.s.x, isN ? v.z : v.s.z);
   }
 
   // a citizen decides what to do about being hit
