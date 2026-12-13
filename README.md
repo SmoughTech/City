@@ -12,11 +12,16 @@ core/                         the engine: kept free of anything City-specific, s
   server/store.js             JSON world save with a safe write
   client/k1_gfx.js            renderer, colour handling (linear light, filmic tone), sun and shadows
   client/k2_mesh.js           low-poly mesh builder: flat-shaded, vertex-coloured, merged
-  client/k3_person.js         people: built from a look, walk / run / jump animation, name tags
+  client/k3_person.js         people: built from a look, walk / run / jump animation, name tags, speech bubbles
+  client/k3b_face.js          a talking face (lips, teeth, tongue, jaw, eyelids) driven by the voice's timeline
   client/k4_input.js          keys, mouse, pointer lock
   client/k5_camera.js         third-person camera with wall avoidance
   client/k6_net.js            network client: prediction, reconciliation, interpolation
   client/k7_ragdoll.js        ragdolls (Verlet points and sticks) and two-bone reach for hands and feet
+  client/k7b_ik.js            placed feet: planted steps, kerbs, pelvis height from leg reach, level shoes
+  client/k8_sound.js          the mixer: voice / effects / ambience buses, street echo, clips, sounds placed in the world
+  client/k9_voice.js          simulated voices: a formant synthesizer (glottal pulse, vocal tract, hiss and bursts), prosody,
+                              pronunciation, run in a worker; plus the mouth shape for every sound
 shared/city.js                the game's shared rules: protocol number, city layout from a seed, ground and walls, look options
 server/server.js              the game server (plugs into core/server/hub.js): players, clock, what each player is sent
 server/life.js                citizens: homes, jobs, schedules, pavement routes and crossings
@@ -31,7 +36,11 @@ client/src/g2_props.js        street furniture and cars
 client/src/g3_ui.js           character creator, HUD, chat, pause menu
 client/src/g4_main.js         start-up, input and the frame loop
 client/src/g5_world.js        day and night, citizens and cars on screen
-client/src/g6_phone.js        phone apps, conversation panel, cash machine, work HUD, what E does
+client/src/g6_phone.js        phone apps, conversation panel and turn-taking, cash machine, work HUD, what E does
+client/src/g7_audio.js        the city's sound: footsteps, engines, tyres, horns, crashes, traffic bed, wind, parks, fountains,
+                              carts, crossing signals, sirens, street chatter
+game/sfx.js                   recorded clips as base64 Ogg (built by tools/build_audio.py from Sunder's set; credits in
+                              game/AUDIO-CREDITS.txt)
 game/index.html               built client (run `bash client/build.sh`; don't edit by hand)
 launcher/index.html           launcher screen; LOCAL_NOTES holds the patch notes
 main.js, preload.js           desktop shell: launcher, game window, auto-updates

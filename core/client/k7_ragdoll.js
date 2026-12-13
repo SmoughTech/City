@@ -116,8 +116,8 @@ Object.assign(Person.prototype, {
   // two-bone reach: turn the shoulder and bend the elbow so the hand lands on a point in the world (a steering wheel)
   // the same for a leg: hip and knee, so the sole lands on a point (the floor of a car)
   reachLeg(side, target) { this.reach(side, target, true); },
-  reach(side, target, leg) {
-    const sh = this.j[(leg ? 'hip' : 'sh') + side], el = this.j[(leg ? 'kn' : 'el') + side], a = leg ? 0.43 : 0.27, b = leg ? 0.5 : 0.36;
+  reach(side, target, leg, bLen) {
+    const sh = this.j[(leg ? 'hip' : 'sh') + side], el = this.j[(leg ? 'kn' : 'el') + side], a = leg ? 0.43 : 0.27, b = bLen || (leg ? 0.5 : 0.36);
     const t = _rv[3].copy(target).applyMatrix4(_rm.copy(sh.parent.matrixWorld).invert()).sub(sh.position);
     const d = clamp(t.length(), 0.2, a + b - 0.002);
     const e = (leg ? 1 : -1) * (Math.PI - Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1))); // elbows bend forward, knees back

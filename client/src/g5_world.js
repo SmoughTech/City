@@ -44,7 +44,7 @@ const Crowd = {
     // build a few new people per frame so a crowd arriving does not stall the game
     for (let k = 0; k < 6 && this.queue.length; k++) {
       const id = this.queue.shift(), o = Net.ents.get(id); if (!o || !o.info.look) continue;
-      const p = new Person(o.info.look, { lod: true, seed: o.info.name }); GFX.scene.add(p.root); this.views.set(id, p);
+      const p = new Person(o.info.look, { lod: true, seed: o.info.name }); GFX.scene.add(p.root); this.views.set(id, p); p.npcId = id;
     }
     const W = CityView.world;
     for (const [id, p] of this.views) {
@@ -160,6 +160,10 @@ class CarView {
     let yr = 0; if (this.lastYaw != null) { let d = st.yaw - this.lastYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yr = d / Math.max(dt, 1e-3); }
     this.lastYaw = st.yaw;
     const acc = (sp - this.lastSp) / Math.max(dt, 1e-3); this.lastSp = sp;
+    // for the sound: speed, how hard it is speeding up, and how much it slides sideways
+    this.sp = sp; this.acc = this.acc == null ? acc : this.acc + (acc - this.acc) * Math.min(1, dt * 8); this.driven = !!st.driver;
+    if (this.lastX != null && dt > 0) { const vx = (st.x - this.lastX) / dt, vz = (st.z - this.lastZ) / dt, lat = Math.abs(vx * Math.cos(st.yaw) - vz * Math.sin(st.yaw)); this.slip = (this.slip || 0) + (lat - (this.slip || 0)) * Math.min(1, dt * 10); }
+    this.lastX = st.x; this.lastZ = st.z;
     this.pitch += (clamp(-acc * 0.006, -0.05, 0.05) - this.pitch) * Math.min(1, dt * 6);
     this.roll += (clamp(yr * sp * 0.0035, -0.06, 0.06) - this.roll) * Math.min(1, dt * 6);
     this.body.rotation.set(this.pitch, 0, this.roll);

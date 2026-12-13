@@ -50,7 +50,7 @@ const Game = {
         this.hour = m.h; Sky.apply(this.hour);
         this.preview(null);
         this.myLook = m.me.look;
-        this.me = new Person(m.me.look, { seed: m.me.name }); GFX.scene.add(this.me.root);
+        this.me = new Person(m.me.look, { seed: m.me.name, ik: true }); GFX.scene.add(this.me.root);
         for (const p of m.players) this.addPerson(p);
         Cam.yaw = m.at[3]; Cam.pitch = 0.3; Cam.want = Cam.dist = 6;
         Money.set(m); Money.wage = m.wage || 16; this.ai = m.ai;
@@ -67,25 +67,27 @@ const Game = {
       carIn: id => CarViews.add(id), carOut: id => CarViews.remove(id),
       pk: m => CityView.hideParked(m.i),
       talk: m => { if (Phone.open) Phone.toggle(false); TalkUI.start(m); },
-      talkLine: m => TalkUI.add(m.text, false),
+      talkLine: m => { if (TalkUI.open && m.id === TalkUI.id) Convo.line(TalkUI.partner(), m.text, () => TalkUI.add(m.text, false)); },
       talkEnd: m => TalkUI.end(m.text),
-      bubble: m => { const p = this.who(m.id); if (p) p.say(m.text); },
-      money: m => { Money.set(m); if (m.note && m.amt) Money.toast(`${m.amt > 0 ? '+' : '-'}$${Math.abs(m.amt).toFixed(2)} ${/^Tip/.test(m.note) ? 'tip' : /Wages/.test(m.note) ? 'wages' : ''}`, m.amt < 0); if (ATMUI.open) ATMUI.fill(); },
+      // lines in my own conversation go through the turn-taking queue instead
+      bubble: m => { if (TalkUI.open && (m.id === TalkUI.id || m.id === Net.id)) return; const p = this.who(m.id); if (p) p.say(m.text); },
+      money: m => { if (m.amt && Math.abs(m.amt) > 0.009 && !/Wages/.test(m.note || '')) Sound.play('coins', null, { vol: 0.35 }); Money.set(m); if (m.note && m.amt) Money.toast(`${m.amt > 0 ? '+' : '-'}$${Math.abs(m.amt).toFixed(2)} ${/^Tip/.test(m.note) ? 'tip' : /Wages/.test(m.note) ? 'wages' : ''}`, m.amt < 0); if (ATMUI.open) ATMUI.fill(); },
       atmMsg: m => { $('atmMsg').textContent = m.text; },
       shift: m => Work.set(m),
       sale: m => { if (m.by === Net.id) { Work.sales++; Work.tips += m.tip || 0; Work.hud(); } const n = this.who(m.id); if (n) n.say(m.tip ? pick2(['Thanks!', 'Keep the change.', 'Smells great!', 'Perfect, thanks.']) : pick2(['Thanks.', 'Cheers.'])); },
-      pu: m => { if (m.id === Net.id) return; const p = this.who(m.id); if (p) p.punch(m.side); },
-      hit: m => { const p = this.who(m.id); if (p) { p.flinch(); Voice.react(p, Math.random() < 0.5 ? 'grunt' : 'oof'); } if (m.id === Net.id) this.shake = Math.max(this.shake, 0.25); },
+      pu: m => { if (m.id === Net.id) return; const p = this.who(m.id); if (p) { p.punch(m.side); Sound.play('swing', p.headPos(), { vol: 0.35, max: 20 }); } },
+      hit: m => { const p = this.who(m.id); if (p) { p.flinch(); Sound.play('hit', p.headPos(), { vol: 0.8 }); Voice.react(p, Math.random() < 0.5 ? 'grunt' : 'oof'); } if (m.id === Net.id) this.shake = Math.max(this.shake, 0.25); },
       // knocked over: the body goes limp with the blow's direction and force
-      down: m => { const p = this.who(m.id); if (p) { p.push = new V3(m.dx * m.sp, 1.5 + m.sp * 0.35, m.dz * m.sp); Voice.react(p, 'yelp'); } if (m.id === Net.id) this.shake = Math.max(this.shake, 0.5); },
-      crash: m => { const d = Math.hypot(m.x - this.view.x, m.z - this.view.z); if (d < 25) this.shake = Math.max(this.shake, m.k * (1 - d / 25) * 0.6); },
-      veh: m => { if (m.id) { Cam.want = 7.5; this.fightUntil = 0; } else { Cam.want = 6; } },
+      down: m => { const p = this.who(m.id); if (p) { p.push = new V3(m.dx * m.sp, 1.5 + m.sp * 0.35, m.dz * m.sp); Voice.react(p, 'yelp'); Sound.play('thud', p.root.position, { vol: 0.7, delay: 0.35, rate: 0.85 }); } if (m.id === Net.id) this.shake = Math.max(this.shake, 0.5); },
+      crash: m => { CityAudio.crash({ x: m.x, y: 0.6, z: m.z }, m.k); const d = Math.hypot(m.x - this.view.x, m.z - this.view.z); if (d < 25) this.shake = Math.max(this.shake, m.k * (1 - d / 25) * 0.6); },
+      veh: m => { Sound.play(m.id ? 'door_close' : 'door_open', this.view, { vol: 0.7, rate: 0.9 }); if (m.id) { Cam.want = 7.5; this.fightUntil = 0; } else { Cam.want = 6; } },
+      horn: m => { if (m.id === Net.id) return; const p = this.who(m.id); if (p) CityAudio.horn(p.headPos(), true); },
       fail: reason => { this.mode = 'creator'; UI.failed(reason); },
       lost: reason => { this.mode = 'creator'; this.reset(); UI.openCreator(false); UI.failed(reason + ' Press Enter the city to rejoin.'); }
     });
   },
   who(id) { return id === Net.id ? this.me : this.people.get(id) || Crowd.views.get(id); },
-  addPerson(p) { if (p.id === Net.id || this.people.has(p.id)) return; const P = new Person(p.look, { name: p.name, seed: p.name }); GFX.scene.add(P.root); this.people.set(p.id, P); },
+  addPerson(p) { if (p.id === Net.id || this.people.has(p.id)) return; const P = new Person(p.look, { name: p.name, seed: p.name, ik: true }); GFX.scene.add(P.root); this.people.set(p.id, P); },
   reset() {
     if (this.me) { this.me.dispose(); this.me = null; }
     for (const p of this.people.values()) p.dispose(); this.people.clear(); Net.others.clear();
@@ -106,7 +108,8 @@ const Game = {
     }
     if ((this.skyT = (this.skyT || 0) - dt) <= 0) { this.skyT = 0.5; Sky.apply(this.hour); }
     CityView.signals(Net.serverNow());
-    Voice.listen(GFX.camera);
+    Sound.listen(GFX.camera);
+    if (this.mode === 'play') CityAudio.update(dt, this.hour % 24);
     GFX.render();
     Input.endFrame();
   },
@@ -142,12 +145,14 @@ const Game = {
         if (Input.pressed('KeyC')) this.walk = !this.walk;
         if (Input.pressed('Space')) inp.jump = true;
         // a click throws a punch and puts your fists up; they come down after four quiet seconds
-        if (Input.clicks && !(Net.status[1] & 10) && !Phone.open && now >= (this.punchAt || 0)) { this.punchAt = now + 0.4; Net.send({ t: 'punch' }); this.fightUntil = now + 4; if (this.me) this.me.punch((this.side = this.side ? 0 : 1)); }
+        if (Input.clicks && !(Net.status[1] & 10) && !Phone.open && now >= (this.punchAt || 0)) { this.punchAt = now + 0.4; Net.send({ t: 'punch' }); this.fightUntil = now + 4; if (this.me) { this.me.punch((this.side = this.side ? 0 : 1)); Sound.play('swing', this.me.headPos(), { vol: 0.4 }); } }
         if (now < this.fightUntil) inp.face = Cam.yaw;
       } else if (mode === 'drive') {
         inp.th = (Input.held('KeyW', 'ArrowUp') ? 1 : 0) - (Input.held('KeyS', 'ArrowDown') ? 1 : 0);
         inp.st = (Input.held('KeyD', 'ArrowRight') ? 1 : 0) - (Input.held('KeyA', 'ArrowLeft') ? 1 : 0);
         inp.hb = Input.held('Space');
+        // E sounds the horn (everyone nearby hears it)
+        if (Input.pressed('KeyE') && now >= (this.hornAt || 0)) { this.hornAt = now + 0.5; const c = this.myCar(); if (c) CityAudio.horn({ x: c.x, y: 1, z: c.z }, true); Net.send({ t: 'horn' }); }
       }
     }
     const fighting = now < this.fightUntil;
@@ -167,6 +172,7 @@ const Game = {
     for (const [id, o] of Net.others) {
       const p = this.people.get(id); if (!p) continue;
       const st = Net.sample(o);
+      if ((st.veh || 0) !== (p.lastVeh || 0)) { Sound.play(st.veh ? 'door_close' : 'door_open', p.root.getWorldPosition(new V3()), { vol: 0.6, max: 30 }); p.lastVeh = st.veh || 0; }
       if (st.veh && this.sit(p, st.veh, st.seat, dt)) continue;
       this.sit(p, 0);
       p.update(dt, st);
@@ -176,6 +182,7 @@ const Game = {
     if (!frozen) {
       if (car) { Cam.chase(dt, car.yaw, car.sp || 0); Cam.update(dt, car, 1.35); }
       else if (Phone.open) Cam.firstPerson(v, this.me);
+      else if (TalkUI.open && TalkUI.partner()) { const t = TalkUI.partner(); Cam.talk(dt, v, 1.55 * (this.me ? this.me.S : 0.9), t.root.position, 1.55 * t.S); }
       else Cam.update(dt, v, 1.42 * h);
       if (this.me && !car) this.me.root.visible = !Phone.open;
       if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 1.5); const k = this.shake * 0.15; GFX.camera.position.x += (Math.random() - 0.5) * k; GFX.camera.position.y += (Math.random() - 0.5) * k; }
@@ -185,4 +192,5 @@ const Game = {
   }
 };
 const pick2 = a => a[Math.floor(Math.random() * a.length)];
+Person.onStep = (p, at, k) => CityAudio.step(p, at, k);
 addEventListener('load', () => Game.boot());

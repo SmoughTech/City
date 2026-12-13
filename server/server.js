@@ -103,6 +103,8 @@ function start(opts = {}) {
       else if (m.t === 'talk') talk.open(p, m.id | 0, t);
       else if (m.t === 'say') talk.say(p, m.text, t);
       else if (m.t === 'bye') talk.close(p);
+      else if (m.t === 'typing') talk.typing(p, t);
+      else if (m.t === 'horn' && p.veh && t - (p.hornAt || 0) > 0.4) { p.hornAt = t; ev({ t: 'horn', id: p.id }, p.s.x, p.s.z); }
       else if (m.t === 'atm') econ.atm(p, m.op === 'dep' ? 'dep' : 'wd', m.amt);
       else if (m.t === 'work') { talk.close(p); econ.work(p, t); }
       else if (m.t === 'phone') p.phone = !!m.on;

@@ -25,6 +25,7 @@ const Cam = {
   // forward and right along the ground, for movement keys
   fwd() { return [Math.sin(this.yaw), Math.cos(this.yaw)]; },
   update(dt, at, height) {
+    this.inTalk = false;
     this.dist += (this.want - this.dist) * Math.min(1, dt * 8);
     const h = height || 1.6;
     // a little over the right shoulder up close, centred when far out
@@ -46,6 +47,17 @@ const Cam = {
     const S = person ? person.S || 1 : 1, eye = at.y + 1.62 * S, [fx, fz] = this.fwd();
     const c = GFX.camera; c.position.set(at.x + fx * 0.12, eye, at.z + fz * 0.12);
     c.lookAt(at.x + fx * 5, eye - 0.35, at.z + fz * 5);
+  },
+  // a conversation: over my shoulder onto their face, which sits left of centre (the conversation panel is on the right)
+  talk(dt, me, meH, them, themH) {
+    const dx = them.x - me.x, dz = them.z - me.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, rx = -uz, rz = ux;
+    const want = this._tp || (this._tp = new V3()), look = this._tl || (this._tl = new V3()), c = GFX.camera;
+    want.set(me.x - ux * 0.6 + rx * 0.42, me.y + meH * 1.02, me.z - uz * 0.6 + rz * 0.42);
+    look.set(them.x + rx * 0.3, them.y + themH * 0.97, them.z + rz * 0.3);
+    if (!this.inTalk) { this.inTalk = true; this._cp = (this._cp || new V3()).copy(c.position); this._cl = (this._cl || new V3()).copy(this.target); }
+    const k = 1 - Math.exp(-dt * 5);
+    this._cp.lerp(want, k); this._cl.lerp(look, k);
+    c.position.copy(this._cp); c.lookAt(this._cl);
   },
   // an orbit for showing a character (the creator screen)
   showcase(dt, at, t) {

@@ -9,7 +9,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const port = 39700 + Math.floor(Math.random() * 200);
   const srv = S.start({ port, seed: 1, log: () => {}, hour: 12 });
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
   const errs = [];
   const P = await b.newPage({ viewport: { width: 1200, height: 760 } });
   P.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 500)));
@@ -83,6 +83,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   console.log('E prompt:', await P.evaluate(() => document.getElementById('prompt').textContent));
   await P.evaluate(() => Input.hit.add('KeyE')); await sleep(800);
   await P.evaluate(() => { document.getElementById('talkIn').value = 'What do you do for work?'; TalkUI.send(); }); await sleep(800);
+  console.log('right after sending:', await P.evaluate(() => [...document.querySelectorAll('#talkLog .m')].length + ' lines; audio ' + (Sound.ctx && Sound.ctx.state) + '; my mouth ' + !!(Game.me && Game.me.faceRig) + ', theirs ' + !!(TalkUI.partner() && TalkUI.partner().faceRig) + '; talking ' + !!(Game.me && Game.me.talking)));
+  await sleep(4500);
   console.log('conversation:', await P.evaluate(() => [...document.querySelectorAll('#talkLog .m')].map(d => (d.classList.contains('me') ? 'me: ' : 'them: ') + d.textContent).join(' | ')));
   await P.evaluate(() => Net.send({ t: 'bye' })); await sleep(500);
   console.log('talk closed:', await P.evaluate(() => !TalkUI.open), 'citizen', tn.state);

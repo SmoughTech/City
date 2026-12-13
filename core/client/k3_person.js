@@ -13,6 +13,7 @@ class Person {
     this.label = null; this.lod = !!opts.lod; this.isFar = false;
     this.pose = { guard: 0, down: 0, seat: 0, punch: 0, side: 0, flinch: 0, phone: 0, serve: 0 };
     this.voiceSeed = opts.seed || opts.name || '';
+    this.ik = !!opts.ik; // feet placed by inverse kinematics (players) instead of the walk cycle
     this.setLook(look);
     if (opts.name) this.setName(opts.name);
   }
@@ -36,6 +37,7 @@ class Person {
     const legSkin = botK === 'shorts' ? 1 : botK === 'skirt' ? 2 : 0; // shins, or the whole leg below the skirt
     const sh = (fem ? 0.185 : 0.215) * w, hip = (fem ? 0.15 : 0.135) * w;
     const S = this.S = l.height * PERSON_SCALE; const B = this.body = new THREE.Group(); B.scale.setScalar(S); this.root.add(B);
+    this.hipX = hip * 0.68; this.feet = null; const hadFace = !!this.faceRig; this.faceRig = null;
     const j = this.j = {};
     const legY = 0.925;
     j.hips = this.part(B, mb => {
@@ -67,10 +69,13 @@ class Person {
     { const mb = new MB(); mb.box(0, -0.075, 0, 0.075, 0.15, 0.012, 0x1d1e22); mb.box(0, -0.07, 0.0065, 0.064, 0.13, 0.001, 0x6fc4ff, 'bnew'); const ph = this.phoneMesh = new THREE.Mesh(mb.geometry(), PERSON_MAT); ph.position.set(0.0, -0.34, 0.06); ph.rotation.set(-0.35, 0, 0); ph.visible = false; j.elL.add(ph); }
     const leg = side => {
       const hp = this.part(j.hips, mb => mb.prism(0, -0.43, 0, 0.082 * w, 0.106 * w, 0.43, 6, legSkin === 2 ? skin : bot), side * hip * 0.68, 0, 0);
+      const shoeMesh = (mb, y) => { mb.taper(0, y - 0.49, 0.045, 0.135, 0.28, 0.12, 0.22, 0.09, shoe, 0.0); mb.box(0, y - 0.495, 0.05, 0.14, 0.024, 0.29, shade(shoe, shoe === 0xf2f2f2 ? 0.75 : 1.6)); };
       const kn = this.part(hp, mb => {
         mb.prism(0, -0.42, 0, 0.064, 0.082 * w, 0.43, 6, legSkin ? skin : bot); if (botK === 'joggers') mb.prism(0, -0.41, 0, 0.07, 0.07, 0.05, 6, shade(bot, 0.8));
-        mb.taper(0, -0.49, 0.045, 0.135, 0.28, 0.12, 0.22, 0.09, shoe, 0.0); mb.box(0, -0.495, 0.05, 0.14, 0.024, 0.29, shade(shoe, shoe === 0xf2f2f2 ? 0.75 : 1.6)); // shoe
+        if (!this.ik) shoeMesh(mb, 0);
       }, 0, -0.43, 0);
+      // with placed feet the shoe hangs from an ankle, so it can stay flat on the ground whatever the shin does
+      if (this.ik) j['ft' + (side < 0 ? 'L' : 'R')] = this.part(kn, mb => shoeMesh(mb, 0.46), 0, -0.46, 0);
       return [hp, kn];
     };
     [j.hipL, j.knL] = leg(-1); [j.hipR, j.knR] = leg(1);
@@ -88,6 +93,13 @@ class Person {
       const m = this.far = new THREE.Mesh(mb.geometry(), PERSON_MAT); m.visible = false; this.root.add(m);
     }
     this.body.visible = !this.isFar; if (this.far) this.far.visible = !!this.isFar;
+    if (hadFace && this.setFace) this.setFace(true);
+  }
+  // where the voice comes from
+  headPos(out) {
+    const o = out || (this._hp || (this._hp = new V3()));
+    if (this.rag) return o.copy(this.rag.pts.head.p);
+    this.root.getWorldPosition(o); o.y += (this.pose.down > 0.5 ? 0.3 : 1.66) * (this.S || 1); return o;
   }
   headMesh(mb, skin, hair, k, fem) {
     mb.taper(0, 0, 0.01, 0.2, 0.22, 0.21, 0.23, 0.25, skin);                 // head block
@@ -154,6 +166,7 @@ class Person {
   // st: {x, y, z, yaw, vx, vz, g, guard, down, seat}; called every frame
   update(dt, st) {
     this.t += dt;
+    if (this.talking && this.talking.pan) Sound.place(this.talking.pan, this.headPos());
     // knocked down: go limp (needs Person.world for the ground); back up when the server says so
     if (st.down && !this.rag && !this.isFar && Person.world) { this.ragdoll(Person.world, this.push || new V3(Math.sin(this.yaw) * -1.5, 1, Math.cos(this.yaw) * -1.5)); this.push = null; }
     if (this.rag) { if (st.down) { this.ragUpdate(dt); return; } this.getUp(); }
@@ -161,7 +174,7 @@ class Person {
     let d = st.yaw - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     this.yaw += d * Math.min(1, dt * (st.seat ? 30 : 14));
     this.root.rotation.y = this.yaw;
-    if (this.isFar) { this.far.rotation.x = st.down ? -1.5 : 0; this.far.position.y = st.down ? 0.15 : 0; this.tickBubble(dt); return; }
+    if (this.isFar) { this.far.rotation.x = st.down ? -1.5 : 0; this.far.position.y = st.down ? 0.15 : 0; this.tickBubble(dt); this.feet = null; return; }
     const sp = st.seat ? 0 : Math.hypot(st.vx || 0, st.vz || 0);
     this.speed += (sp - this.speed) * Math.min(1, dt * 10);
     const v = this.speed, air = st.g || st.seat || st.down ? 0 : 1;
@@ -178,6 +191,9 @@ class Person {
     // one stride (two steps) covers more ground the faster you go
     const stride = lerp(1.35, 2.6, B.run);
     this.phase += v * dt / stride * Math.PI * 2;
+    // the walk cycle's footfalls (people without placed feet): one each time a leg passes under the body
+    const sPrev = Math.sin(this.phase - v * dt / stride * Math.PI * 2);
+    if (!this.ik && Person.onStep && move > 0.3 && B.air < 0.2 && !st.seat && (sPrev < 0) !== (Math.sin(this.phase) < 0)) Person.onStep(this, this.root.position, clamp(v / 4, 0.3, 1.2));
     const s = Math.sin(this.phase), c = Math.cos(this.phase), j = this.j;
     const A = lerp(0.45, 0.85, B.run) * move, ground = 1 - B.air;
     // legs: swing from the hip, bend the knee on the forward swing
@@ -224,6 +240,9 @@ class Person {
       if (st.reach) { this.reach('L', st.reach[0]); this.reach('R', st.reach[1]); }
       if (st.feet) { this.reachLeg('L', st.feet[0]); this.reachLeg('R', st.feet[1]); }
     }
+    // players: feet planted on the ground and stepping, legs solved to reach them
+    if (this.ik) { if (!st.seat && dn < 0.05 && B.air < 0.3 && Person.world) this.ikLegs(dt, st); else if (this.feet) this.ikOff(); }
+    if (this.faceRig) this.faceTick(dt);
     if (dn > 0.01) { j.shL.rotation.z = lerp(j.shL.rotation.z, -1.2, dn); j.shR.rotation.z = lerp(j.shR.rotation.z, 1.2, dn); j.hipL.rotation.x = lerp(j.hipL.rotation.x, 0.1, dn); j.hipR.rotation.x = lerp(j.hipR.rotation.x, -0.2, dn); j.knL.rotation.x *= 1 - dn * 0.7; j.knR.rotation.x = lerp(j.knR.rotation.x, 0.6, dn); }
   }
 }

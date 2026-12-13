@@ -20,10 +20,11 @@ const Phone = {
     this.open = on == null ? !this.open : on;
     $('phone').classList.toggle('hide', !this.open);
     Net.send({ t: 'phone', on: this.open ? 1 : 0 });
+    Sound.play(this.open ? 'ui_open' : 'ui_close', null, { vol: 0.3 });
     if (this.open) { this.app = 'home'; this.render(); Input.unlock(); } else Input.lock();
     UI.hint();
   },
-  go(app) { this.app = app; this.render(); },
+  go(app) { this.app = app; this.render(); Sound.play('ui_click', null, { vol: 0.35 }); },
   render() {
     const B = $('phBody'); $('phTime').textContent = clockText(Game.hour);
     const head = t => `<div class="phHead"><span class="phBack" data-go="home">‹ Home</span><b>${t}</b></div>`;
@@ -84,17 +85,36 @@ const Phone = {
 };
 
 /* ---------- talking to a citizen ---------- */
+/* ---------- taking turns ----------
+   Everything said in my conversation goes through one queue, so nobody talks over anyone: a reply waits until my line has
+   been spoken, and its text appears as it starts to be said. */
+const Convo = {
+  floor: 0, chain: Promise.resolve(),
+  line(person, text, show, gap) {
+    this.chain = this.chain.then(async () => {
+      let r = null;
+      if (person && Voice.on && Sound.running()) r = await Voice.speak(person, text, { force: true, at: () => this.floor + (gap || 0.35) }).catch(() => null);
+      if (!r) { show(); if (person) person.say(text, true); return; }
+      this.floor = r.end;
+      setTimeout(() => { show(); if (person) person.say(text, true); }, Math.max(0, (r.start - Sound.ctx.currentTime) * 1000));
+    });
+  },
+  // a new conversation starts with nobody holding the floor
+  reset() { this.floor = 0; }
+};
 const TalkUI = {
-  open: false, id: 0, log: null,
+  open: false, id: 0, log: null, typedAt: 0,
+  partner() { return Crowd.views.get(this.id); },
   start(m) {
-    this.open = true; this.id = m.id;
+    this.open = true; this.id = m.id; Convo.reset();
+    const them = this.partner(); if (them) them.setFace(true); if (Game.me) Game.me.setFace(true);
     $('talkName').textContent = m.name; $('talkJob').textContent = m.job + (m.place && !/^(retired|student|between jobs|driver)$/.test(m.job) ? ' at ' + m.place : '');
     $('talkNote').textContent = m.ai ? '' : 'Simple replies. To have real conversations, set up a model in the launcher (Conversation settings).';
     const L = $('talkLog'); L.innerHTML = '';
     for (const h of m.history || []) this.add(h.content, h.role === 'user', true);
     this.log = Phone.talks.find(t => t.id === m.id) || { id: m.id, name: m.name, job: m.job, place: m.place, lines: [] };
     if (!Phone.talks.includes(this.log)) Phone.talks.push(this.log);
-    this.add(m.line, false);
+    Convo.line(this.partner(), m.line, () => this.add(m.line, false), 0.1);
     $('talk').classList.remove('hide'); Input.unlock(); setTimeout(() => $('talkIn').focus(), 30);
   },
   add(text, me, old) {
@@ -105,16 +125,22 @@ const TalkUI = {
   typing() { const d = document.createElement('div'); d.className = 'typing'; d.textContent = `${$('talkName').textContent.split(' ')[0]} is thinking…`; $('talkLog').appendChild(d); $('talkLog').scrollTop = 1e9; },
   send() {
     const v = $('talkIn').value.trim(); if (!v) return;
-    $('talkIn').value = ''; this.add(v, true); this.typing(); Net.send({ t: 'say', text: v });
+    $('talkIn').value = ''; this.add(v, true); Net.send({ t: 'say', text: v });
+    // I say it out loud too; their answer will wait for me to finish
+    Convo.line(Game.me, v, () => this.typing(), 0.15);
   },
   end(text) {
-    if (!this.open) return; this.open = false; this.id = 0;
+    if (!this.open) return;
+    const them = this.partner(); if (them) setTimeout(() => { if (TalkUI.partner() !== them) them.setFace(false); }, 4000); if (Game.me) Game.me.setFace(false);
+    this.open = false; this.id = 0;
     $('talk').classList.add('hide'); $('talkIn').blur();
     if (text) UI.say(UI.esc(text), true);
     if (!Phone.open && !ATMUI.open) Input.lock();
   },
   init() {
     $('talkIn').addEventListener('keydown', e => {
+      // while I am typing, they wait for me
+      if (performance.now() - this.typedAt > 4000) { this.typedAt = performance.now(); Net.send({ t: 'typing' }); }
       if (e.key === 'Enter') this.send();
       else if (e.key === 'Escape') Net.send({ t: 'bye' });
       e.stopPropagation();

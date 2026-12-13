@@ -106,6 +106,15 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.7.0', items: [
+      'New voices: speech is now built sample by sample from a model of the vocal folds and throat, with breath, natural pitch wobble, stressed syllables, falling and rising sentence melody, and a breath in between sentences. Pronunciation uses a list of everyday words plus better spelling rules, and numbers, prices and times are read out properly.',
+      'Taking turns: when you talk to someone, your character says your line out loud and they wait until you finish before answering. Their reply appears as they start to say it. They also wait while you are still typing.',
+      'Mouths: the person you are talking to (and you) get lips, teeth, a tongue and a jaw that move with every sound, plus blinking. The camera moves in over your shoulder so you can see their face.',
+      'Placed feet for players: your feet now plant on the ground and step (inverse kinematics), so they stay put instead of sliding, land on kerbs, and your hips drop and rise with each stride. Shoes stay flat on the ground.',
+      'Footsteps on pavement, road and grass, for you and for people around you.',
+      'The city has sound: traffic rumbling in the distance, engines that rev through the gears, squealing tyres, horns (drivers honk if you stand in front of them), crashes, punches, car doors, coins, phone clicks, wind, birds in the parks by day and crickets at night, fountains, sizzling hot dog carts, crossing signals ticking at corners, the odd siren a few blocks away, and people chatting and talking on their phones as they pass.',
+      'Press E while driving to sound your horn. Menu (Esc) now has Volume, Voices, Effects and City sounds sliders.'
+    ] },
     { v: '0.6.0', items: [
       'Simulated voices: everyone now speaks out loud with a voice made by a model of vocal cords and a throat, not recordings. Your body sets your voice: women and men differ, taller and bigger people sound deeper, and your name gives you your own pace, breathiness and melody.',
       'Every line people say is spoken: replies when you talk to someone, your own lines, customers at the hot dog cart. Voices come from where people stand and fade with distance.',

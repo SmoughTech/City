@@ -41,22 +41,24 @@ const UI = {
     $('cRandom').onclick = () => { this.look = CITY.randomLook(); this.changed(); };
     // your voice comes from your body and name; hear it before you go in
     $('cVoice').onclick = () => {
-      const ctx = Voice.ensure(); if (!ctx) return;
-      const name = ($('cName').value || '').trim(), v = Voice.make(CITY.cleanLook(this.look), name + JSON.stringify(CITY.cleanLook(this.look)));
-      const g = ctx.createGain(); g.gain.value = 1; g.connect(Voice.master);
-      Voice.render(ctx, g, name ? `Hi, I'm ${name.split(' ')[0]}. Nice to meet you.` : 'Hi there. Nice to meet you.', v, ctx.currentTime + 0.05);
+      const P = Game.previewP; if (!P) return; Sound.ensure();
+      const name = ($('cName').value || '').trim(), l = CITY.cleanLook(this.look);
+      P.voice = Voice.make(l, name + JSON.stringify(l)); P.setFace(true);
+      Voice.stop(P); Voice.speak(P, name ? `Hi, I'm ${name.split(' ')[0]}. Nice to meet you.` : 'Hi there. Nice to meet you.', { force: true });
     };
     $('cGo').onclick = () => this.go();
     $('cCancel').onclick = () => this.closeCreator();
     $('cName').addEventListener('keydown', e => { if (e.key === 'Enter') this.go(); });
     this.mark();
     // pause menu
-    const set = Object.assign({ shadows: true, sens: 0.0024, invert: false, voice: true, vol: 0.8 }, store.get('settings', {}));
-    $('mShadows').checked = set.shadows; $('mSens').value = set.sens; $('mInvert').checked = set.invert; $('mVoice').checked = set.voice; $('mVol').value = set.vol;
-    Cam.sens = set.sens; Cam.invert = set.invert; if (!set.shadows) GFX.setShadows(false); Voice.on = set.voice; Voice.setVolume(set.vol);
-    const saveSet = () => store.set('settings', { shadows: $('mShadows').checked, sens: +$('mSens').value, invert: $('mInvert').checked, voice: $('mVoice').checked, vol: +$('mVol').value });
+    const set = Object.assign({ shadows: true, sens: 0.0024, invert: false, voice: true, master: 0.9, vVoice: 0.9, vSfx: 0.8, vAmb: 0.7 }, store.get('settings', {}));
+    const vols = [['mVolMaster', 'master', 'master'], ['mVolVoice', 'vVoice', 'voice'], ['mVolSfx', 'vSfx', 'sfx'], ['mVolAmb', 'vAmb', 'amb']];
+    $('mShadows').checked = set.shadows; $('mSens').value = set.sens; $('mInvert').checked = set.invert; $('mVoice').checked = set.voice;
+    for (const [id, key, bus] of vols) { $(id).value = set[key]; Sound.vol[bus] = set[key]; }
+    Cam.sens = set.sens; Cam.invert = set.invert; if (!set.shadows) GFX.setShadows(false); Voice.on = set.voice;
+    const saveSet = () => { const o = { shadows: $('mShadows').checked, sens: +$('mSens').value, invert: $('mInvert').checked, voice: $('mVoice').checked }; for (const [id, key] of vols) o[key] = +$(id).value; store.set('settings', o); };
     $('mVoice').onchange = e => { Voice.on = e.target.checked; saveSet(); };
-    $('mVol').oninput = e => { Voice.setVolume(+e.target.value); saveSet(); };
+    for (const [id, , bus] of vols) $(id).oninput = e => { if (Sound.ctx) Sound.setVol(bus, +e.target.value); else Sound.vol[bus] = +e.target.value; saveSet(); };
     $('mShadows').onchange = e => { GFX.setShadows(e.target.checked); saveSet(); };
     $('mSens').oninput = e => { Cam.sens = +e.target.value; saveSet(); };
     $('mInvert').onchange = e => { Cam.invert = e.target.checked; saveSet(); };

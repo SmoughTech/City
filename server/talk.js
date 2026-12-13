@@ -148,6 +148,9 @@ function Talk(ctx) {
     ev({ t: 'bubble', id: n.id, text: reply }, n.x, n.z);
   }
 
+  // the player is typing: the conversation stays open while they do
+  function typing(p, t) { const s = sessions.get(p.id); if (s) s.last = Math.max(s.last, t); }
+
   function close(p, why) {
     const s = sessions.get(p.id); if (!s) return;
     sessions.delete(p.id);
@@ -168,7 +171,7 @@ function Talk(ctx) {
     }
   }
 
-  return { open, say, close, step, memory, sessions, get cfg() { return cfg; }, setAI(o) { cfg = aiConfig(o); } };
+  return { open, say, typing, close, step, memory, sessions, get cfg() { return cfg; }, setAI(o) { cfg = aiConfig(o); } };
 }
 
 module.exports = { Talk, aiConfig, callAI };

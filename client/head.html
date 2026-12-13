@@ -163,7 +163,7 @@ button{font:inherit;cursor:pointer}
   <div id="toast"></div>
   <div id="speedo" class="hide"><b id="spd">0</b><small>KM/H</small></div>
   <div id="net">—</div>
-  <div id="keys"><b>W A S D</b> move · <b>Shift</b> run · <b>C</b> walk · <b>Space</b> jump<br><b>Click</b> punch · <b>F</b> get in / out of a car<br><b>E</b> talk · cash machine · work · <b>P</b> phone<br>Driving: <b>W</b> gas · <b>S</b> brake / reverse · <b>Space</b> handbrake<br><b>Mouse</b> look · <b>Wheel</b> zoom · <b>Enter</b> chat · <b>Esc</b> menu · <b>H</b> hide</div>
+  <div id="keys"><b>W A S D</b> move · <b>Shift</b> run · <b>C</b> walk · <b>Space</b> jump<br><b>Click</b> punch · <b>F</b> get in / out of a car<br><b>E</b> talk · cash machine · work · <b>P</b> phone<br>Driving: <b>W</b> gas · <b>S</b> brake / reverse · <b>Space</b> handbrake · <b>E</b> horn<br><b>Mouse</b> look · <b>Wheel</b> zoom · <b>Enter</b> chat · <b>Esc</b> menu · <b>H</b> hide</div>
   <div id="chat"><div id="log"></div><input id="chatIn" class="hide" maxlength="200" placeholder="Say something… (Enter to send, Esc to cancel)"></div>
   <div id="clickHint" class="hide">Click to look around with the mouse</div>
 </div>
@@ -188,7 +188,10 @@ button{font:inherit;cursor:pointer}
   <div class="set"><span>Mouse speed</span><input type="range" id="mSens" min="0.0008" max="0.006" step="0.0002"></div>
   <div class="set"><span>Invert mouse</span><input type="checkbox" id="mInvert"></div>
   <div class="set"><span>Voices</span><input type="checkbox" id="mVoice"></div>
-  <div class="set"><span>Voice volume</span><input type="range" id="mVol" min="0" max="1.5" step="0.05"></div>
+  <div class="set"><span>Volume</span><input type="range" id="mVolMaster" min="0" max="1.2" step="0.05"></div>
+  <div class="set"><span>Voices volume</span><input type="range" id="mVolVoice" min="0" max="1.5" step="0.05"></div>
+  <div class="set"><span>Effects volume</span><input type="range" id="mVolSfx" min="0" max="1.5" step="0.05"></div>
+  <div class="set"><span>City sounds volume</span><input type="range" id="mVolAmb" min="0" max="1.5" step="0.05"></div>
   <button class="ghost" id="mLeave">Leave the city</button>
 </div></div>
 
@@ -196,4 +199,5 @@ button{font:inherit;cursor:pointer}
 <script src="../shared/city.js"></script>
 <script src="../core/shared/move.js"></script>
 <script src="../core/shared/vehicle.js"></script>
+<script src="sfx.js"></script>
 <script>
