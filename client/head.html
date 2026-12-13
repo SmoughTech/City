@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>City</title>
+<style>
+:root{--ink:#1d2733;--dim:#66737f;--panel:rgba(255,255,255,.92);--line:rgba(29,39,51,.12);--accent:#16a3b8;--accent2:#0f7f91;--warn:#d0452f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#b7dcf2;color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+#game{position:fixed;inset:0}
+#game canvas{display:block}
+.hide{display:none!important}
+button{font:inherit;cursor:pointer}
+/* creator */
+#creator{position:fixed;left:24px;top:24px;bottom:24px;width:380px;background:var(--panel);border-radius:16px;box-shadow:0 12px 40px rgba(20,40,60,.25);display:flex;flex-direction:column;overflow:hidden;z-index:10}
+#creator header{padding:20px 22px 10px}
+#creator h1{margin:0;font-size:26px;letter-spacing:.02em}
+#creator h1 b{color:var(--accent)}
+#creator .sub{color:var(--dim);font-size:13px;margin-top:2px}
+#cBody{flex:1;overflow:auto;padding:4px 22px 10px}
+.row{margin:12px 0}
+.row>label{display:block;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+.row input[type=text]{width:100%;font:16px system-ui;padding:10px 12px;border:1px solid var(--line);border-radius:10px;outline:none;background:#fff;color:var(--ink)}
+.row input[type=text]:focus{border-color:var(--accent)}
+.sw{display:flex;flex-wrap:wrap;gap:6px}
+.sw i{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.sw i.on{box-shadow:0 0 0 2px var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{padding:6px 11px;border-radius:999px;background:#eef2f5;cursor:pointer;font-size:13px}
+.chips span.on{background:var(--accent);color:#fff}
+.row input[type=range]{width:100%;accent-color:var(--accent)}
+#creator footer{padding:14px 22px 18px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.go{background:var(--accent);color:#fff;border:0;border-radius:12px;padding:14px;font-size:17px;font-weight:700;letter-spacing:.02em}
+.go:hover{background:var(--accent2)}
+.go[disabled]{opacity:.6;cursor:default}
+.ghost{background:#eef2f5;border:0;border-radius:10px;padding:9px 12px;color:var(--ink)}
+.ghost:hover{background:#e2e8ed}
+#cStatus{font-size:13px;color:var(--dim);min-height:18px}
+#cStatus.err{color:var(--warn)}
+#srvRow input{font-size:13px!important;padding:7px 10px!important}
+/* hud */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#where{position:absolute;left:18px;top:16px;background:rgba(20,30,42,.55);color:#fff;padding:8px 14px;border-radius:10px;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+#where small{display:block;font-weight:500;font-size:11px;letter-spacing:.12em;opacity:.8}
+#net{position:absolute;right:18px;top:16px;background:rgba(20,30,42,.45);color:#fff;padding:6px 12px;border-radius:10px;font-size:12px}
+#keys{position:absolute;right:18px;bottom:16px;background:rgba(20,30,42,.45);color:#fff;padding:8px 12px;border-radius:10px;font-size:12px;line-height:1.6;max-width:240px}
+#keys b{display:inline-block;min-width:18px;padding:0 5px;margin-right:4px;border-radius:4px;background:rgba(255,255,255,.2);text-align:center;font-weight:600}
+#chat{position:absolute;left:18px;bottom:16px;width:min(460px,60vw)}
+#log{display:flex;flex-direction:column;gap:3px;margin-bottom:6px}
+#log div{align-self:flex-start;background:rgba(20,30,42,.55);color:#fff;padding:4px 10px;border-radius:8px;font-size:13px;transition:opacity 1s}
+#log div.sys{font-style:italic;opacity:.85}
+#log div b{color:#8fe3f0}
+#chatIn{width:100%;pointer-events:auto;font:14px system-ui;padding:8px 12px;border-radius:10px;border:0;outline:none;background:rgba(255,255,255,.92)}
+#clickHint{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:rgba(20,30,42,.6);color:#fff;padding:8px 16px;border-radius:999px;font-size:13px}
+/* menu */
+#menu{position:fixed;inset:0;background:rgba(15,25,35,.35);display:flex;align-items:center;justify-content:center;z-index:20}
+#menu .box{background:var(--panel);border-radius:16px;padding:22px;width:320px;box-shadow:0 12px 40px rgba(20,40,60,.3);display:flex;flex-direction:column;gap:10px}
+#menu h2{margin:0 0 6px;font-size:20px}
+#menu .set{display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:4px 0}
+#menu .set input[type=range]{width:130px;accent-color:var(--accent)}
+#fade{position:fixed;inset:0;background:#b7dcf2;z-index:30;transition:opacity .6s;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;letter-spacing:.3em;color:#fff}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="fade">CITY</div>
+
+<div id="creator">
+  <header><h1>Make your <b>citizen</b></h1><div class="sub">This is how everyone in the city will see you.</div></header>
+  <div id="cBody">
+    <div class="row"><label for="cName">Name</label><input type="text" id="cName" maxlength="16" placeholder="Your name" spellcheck="false"></div>
+    <div class="row"><label>Body</label><div class="chips" id="cBodyType"></div></div>
+    <div class="row"><label>Skin</label><div class="sw" id="cSkin"></div></div>
+    <div class="row"><label>Hair</label><div class="chips" id="cHair"></div></div>
+    <div class="row"><label>Hair colour</label><div class="sw" id="cHairCol"></div></div>
+    <div class="row"><label>Top</label><div class="chips" id="cTop"></div></div>
+    <div class="row"><label>Top colour</label><div class="sw" id="cTopCol"></div></div>
+    <div class="row"><label>Bottoms</label><div class="chips" id="cBottom"></div></div>
+    <div class="row"><label>Bottoms colour</label><div class="sw" id="cBotCol"></div></div>
+    <div class="row"><label>Shoes</label><div class="sw" id="cShoes"></div></div>
+    <div class="row"><label for="cHeight">Height</label><input type="range" id="cHeight" min="0.9" max="1.1" step="0.01"></div>
+    <div class="row"><label for="cBuild">Build</label><input type="range" id="cBuild" min="0.85" max="1.25" step="0.01"></div>
+    <div class="row" id="srvRow"><label for="cServer">Server</label><input type="text" id="cServer" spellcheck="false" placeholder="ws://192.168.1.20:7778"></div>
+  </div>
+  <footer>
+    <div style="display:flex;gap:8px"><button class="ghost" id="cRandom" style="flex:1">Randomise</button><button class="ghost hide" id="cCancel" style="flex:1">Cancel</button></div>
+    <button class="go" id="cGo">Enter the city</button>
+    <div id="cStatus"></div>
+  </footer>
+</div>
+
+<div id="hud" class="hide">
+  <div id="where"><small>DOWNTOWN</small><span id="whereT">—</span></div>
+  <div id="net">—</div>
+  <div id="keys"><b>W A S D</b> move · <b>Shift</b> run · <b>C</b> walk<br><b>Space</b> jump · <b>Mouse</b> look · <b>Wheel</b> zoom<br><b>Enter</b> chat · <b>Esc</b> menu · <b>H</b> hide this</div>
+  <div id="chat"><div id="log"></div><input id="chatIn" class="hide" maxlength="200" placeholder="Say something… (Enter to send, Esc to cancel)"></div>
+  <div id="clickHint" class="hide">Click to look around with the mouse</div>
+</div>
+
+<div id="menu" class="hide"><div class="box">
+  <h2>Paused</h2>
+  <button class="go" id="mResume">Back to the city</button>
+  <button class="ghost" id="mLook">Change your look</button>
+  <div class="set"><span>Shadows</span><input type="checkbox" id="mShadows"></div>
+  <div class="set"><span>Mouse speed</span><input type="range" id="mSens" min="0.0008" max="0.006" step="0.0002"></div>
+  <div class="set"><span>Invert mouse</span><input type="checkbox" id="mInvert"></div>
+  <button class="ghost" id="mLeave">Leave the city</button>
+</div></div>
+
+<script src="../node_modules/three/build/three.min.js"></script>
+<script src="../shared/city.js"></script>
+<script src="../core/shared/move.js"></script>
+<script>

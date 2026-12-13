@@ -1,0 +1,8 @@
+node_modules
+dist
+game
+launcher
+client
+build
+server/data
+.git

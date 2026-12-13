@@ -1,0 +1,39 @@
+'use strict';
+/* ================= CORE: follow camera =================
+   Third person: orbits the player with the mouse, zooms with the wheel from over-the-shoulder out to a high city view,
+   and pulls in when a wall would come between the camera and the player. */
+const Cam = {
+  yaw: Math.PI, pitch: 0.32, dist: 6, want: 6, min: 2.2, max: 60, sens: 0.0024, invert: false,
+  target: new V3(), pos: new V3(), _w: null,
+  init(world) { this._w = world; },
+  input(dx, dy, wheel) {
+    this.yaw -= dx * this.sens;
+    this.pitch = clamp(this.pitch + dy * this.sens * (this.invert ? -1 : 1), -0.35, 1.45);
+    if (wheel) this.want = clamp(this.want * (wheel > 0 ? 1.15 : 1 / 1.15), this.min, this.max);
+  },
+  // forward and right along the ground, for movement keys
+  fwd() { return [Math.sin(this.yaw), Math.cos(this.yaw)]; },
+  update(dt, at, height) {
+    this.dist += (this.want - this.dist) * Math.min(1, dt * 8);
+    const h = height || 1.6;
+    // a little over the right shoulder up close, centred when far out
+    const side = clamp(1 - (this.dist - 3) / 8, 0, 1) * 0.55;
+    const [fx, fz] = this.fwd();
+    this.target.set(at.x - fz * side, at.y + h - Math.min(0.25, this.dist * 0.02), at.z + fx * side);
+    const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    let px = this.target.x - fx * cp * this.dist, py = this.target.y + sp * this.dist, pz = this.target.z - fz * cp * this.dist;
+    if (this._w) {
+      const f = this._w.ray(this.target.x, this.target.y, this.target.z, px, py, pz);
+      if (f < 1) { const k = Math.max(0.08, f - 0.4 / Math.max(1, this.dist)); px = lerp(this.target.x, px, k); py = lerp(this.target.y, py, k); pz = lerp(this.target.z, pz, k); }
+    }
+    if (py < 0.35) py = 0.35;
+    this.pos.set(px, py, pz);
+    const c = GFX.camera; c.position.copy(this.pos); c.lookAt(this.target);
+  },
+  // an orbit for showing a character (the creator screen)
+  showcase(dt, at, t) {
+    const a = t * 0.25 + 0.4, d = 3.4;
+    GFX.camera.position.set(at.x + Math.sin(a) * d * 0.6 + 0.6, at.y + 1.45, at.z + Math.cos(a) * d * 0.25 + d * 0.9);
+    GFX.camera.lookAt(at.x + 0.55, at.y + 1.0, at.z);
+  }
+};

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>City</title>
+<style>
+:root{--bg:#0e1520;--panel:#f6f8fa;--line:rgba(20,32,48,.12);--accent:#16a3b8;--accent2:#0f7f91;--ink:#1d2733;--dim:#66737f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;overflow:hidden}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 330px;height:100%}
+.hero{position:relative;overflow:hidden;background:linear-gradient(#7ec3e6 0%,#b9e0f2 55%,#f3d9b8 100%)}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.title{position:absolute;left:40px;top:34px;color:#fff;text-shadow:0 3px 18px rgba(10,40,70,.35)}
+.title h1{margin:0;font:900 68px/1 system-ui,"Segoe UI",sans-serif;letter-spacing:.18em}
+.title p{margin:8px 0 0;font-size:15px;font-weight:600;opacity:.95}
+.playbar{position:absolute;left:32px;right:32px;bottom:26px;background:rgba(255,255,255,.93);border-radius:16px;padding:16px 18px;box-shadow:0 10px 34px rgba(10,30,50,.3);display:flex;flex-direction:column;gap:10px}
+.fields{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.fields label{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);flex:1;min-width:220px}
+.fields input{border:1px solid var(--line);color:var(--ink);font:15px system-ui;padding:10px 12px;border-radius:10px;outline:none}
+.fields input:focus{border-color:var(--accent)}
+.play{border:0;background:var(--accent);color:#fff;font:800 17px system-ui;letter-spacing:.06em;padding:12px 34px;border-radius:12px;cursor:pointer}
+.play:hover{background:var(--accent2)}
+.play:focus-visible,.sec:focus-visible{outline:2px solid var(--accent2);outline-offset:3px}
+.hostinfo{font-size:12px;color:var(--dim);min-height:16px}
+.statusrow{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding-top:10px}
+.sec{border:0;background:#eef2f5;color:var(--ink);padding:8px 14px;border-radius:10px;cursor:pointer;font:500 13px system-ui}
+.sec:hover{background:#e2e8ed}
+.status{flex:1;min-width:0}
+.status .line{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status .sub{font-size:12px;color:var(--dim);margin-top:2px}
+.bar{height:6px;background:#e5eaee;border-radius:3px;overflow:hidden;margin-top:6px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.side{background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.side h2{margin:0;padding:20px 20px 12px;font:800 13px system-ui;letter-spacing:.14em;color:var(--dim);border-bottom:1px solid var(--line)}
+.notes{flex:1;overflow:auto;padding:14px 20px;font-size:13px}
+.notes .v{font-weight:800;color:var(--accent2);margin:14px 0 4px}
+.notes .v:first-child{margin-top:0}
+.notes ul{margin:0;padding-left:18px;color:#3a4653}
+.notes li{margin:3px 0}
+.notes pre{white-space:pre-wrap;font:13px/1.5 system-ui;margin:0;color:#3a4653}
+.foot{padding:12px 20px;border-top:1px solid var(--line);font-size:12px;color:var(--dim)}
+.ver{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <svg id="skyline" viewBox="0 0 900 620" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+    <div class="title"><h1>CITY</h1><p>Live your life downtown.</p></div>
+    <div class="playbar">
+      <div class="fields">
+        <label>Server<input id="paddr" placeholder="ws://192.168.1.20:7778" spellcheck="false"></label>
+        <button class="play" id="join">PLAY</button>
+      </div>
+      <span class="hostinfo" id="hostinfo">Enter the server address you were given, then Play.</span>
+      <div class="statusrow">
+        <div class="status">
+          <div class="line" id="statusLine">Starting…</div>
+          <div class="sub" id="statusSub"></div>
+          <div class="bar" id="bar"><i id="barFill"></i></div>
+        </div>
+        <button class="sec" id="restart" hidden>Restart &amp; update</button>
+        <button class="sec" id="check">Check for updates</button>
+      </div>
+    </div>
+  </div>
+  <aside class="side">
+    <h2>PATCH NOTES</h2>
+    <div class="notes" id="notes"></div>
+    <div class="foot">Version <span class="ver" id="ver">—</span></div>
+  </aside>
+</div>
+<script>
+{
+  // Notes for builds already installed. New release notes come from the GitHub release text.
+  const LOCAL_NOTES = [
+    { v: '0.1.0', items: [
+      'First build of City: a downtown island of 25 blocks with streets, crossings, traffic lights, parked cars, shops, walk-ups with fire escapes, a tower block, a diner and a park with a basketball court.',
+      'Make your own citizen: body, skin, hair, clothes, height and build.',
+      'Walk, jog, run and jump around the city with friends; chat with Enter.',
+      'Third-person camera: mouse to look, wheel to zoom from over the shoulder out to a high city view.'
+    ] }
+  ];
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const stripTags = s => String(s).replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|li|h\d)>/gi, '\n').replace(/<li>/gi, '• ').replace(/<[^>]+>/g, '');
+  const fmtMB = b => (b / 1048576).toFixed(1) + ' MB';
+  let remoteNotes = null;
+  function renderNotes() {
+    let html = '';
+    if (remoteNotes) html += `<div class="v">v${esc(remoteNotes.version)} — new</div><pre>${esc(stripTags(remoteNotes.text || 'No notes for this release.'))}</pre>`;
+    html += LOCAL_NOTES.map(n => `<div class="v">v${esc(n.v)}</div><ul>${n.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('');
+    $('notes').innerHTML = html;
+  }
+  function setStatus(s) {
+    const line = $('statusLine'), sub = $('statusSub'), bar = $('bar');
+    bar.style.display = 'none'; sub.textContent = ''; $('restart').hidden = true; $('check').hidden = false;
+    switch (s.state) {
+      case 'checking': line.textContent = 'Checking for updates…'; break;
+      case 'latest': line.textContent = 'You have the latest version.'; break;
+      case 'available': line.textContent = `Update ${s.version} found — downloading…`; remoteNotes = { version: s.version, text: s.notes }; renderNotes(); break;
+      case 'downloading':
+        line.textContent = `Downloading update… ${Math.floor(s.percent || 0)}%`;
+        sub.textContent = s.total ? `${fmtMB(s.transferred)} of ${fmtMB(s.total)} · ${fmtMB(s.bps || 0)}/s` : '';
+        bar.style.display = 'block'; $('barFill').style.width = (s.percent || 0) + '%'; $('check').hidden = true; break;
+      case 'ready':
+        line.textContent = `Update ${s.version} is ready.`; sub.textContent = 'Restart to install it, or keep playing on this version.';
+        $('restart').hidden = false; $('check').hidden = true;
+        if (s.notes) { remoteNotes = { version: s.version, text: s.notes }; renderNotes(); } break;
+      case 'error': line.textContent = 'Could not check for updates.'; sub.textContent = 'If the server says your game is out of date, ask for the newest installer.'; break;
+      case 'dev': line.textContent = 'Development build — updates are only checked in the installed game.'; break;
+      default: line.textContent = 'Ready.';
+    }
+  }
+  renderNotes();
+  window.launcher.getInfo().then(info => { $('ver').textContent = info.version; setStatus(info.status); });
+  window.launcher.onStatus(setStatus);
+  let prof = {}; try { prof = JSON.parse(localStorage.getItem('city.launcher') || '{}'); } catch (e) { }
+  $('paddr').value = prof.addr || '';
+  const saveProf = () => { try { localStorage.setItem('city.launcher', JSON.stringify({ addr: $('paddr').value.trim() })); } catch (e) { } };
+  const go = () => {
+    let a = $('paddr').value.trim(); if (!a) { $('paddr').focus(); $('hostinfo').textContent = 'Enter the server address to join, e.g. ws://192.168.1.20:7778'; return; }
+    if (!/^wss?:\/\//.test(a)) a = 'ws://' + a; if (!/:\d+$/.test(a.replace(/\/$/, ''))) a = a.replace(/\/$/, '') + ':7778';
+    $('paddr').value = a; saveProf(); window.launcher.play({ server: a });
+  };
+  $('join').onclick = go;
+  $('paddr').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  $('restart').onclick = () => window.launcher.installUpdate();
+  $('check').onclick = () => window.launcher.checkUpdates();
+}
+</script>
+<script>
+/* the launcher's key art, drawn in code: a low-poly skyline at golden hour, with lit windows and a water tower or two */
+(function skyline() {
+  let sd = 2024; const R = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+  const svg = document.getElementById('skyline'), NS = 'http://www.w3.org/2000/svg';
+  const mk = (tag, a, parent) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); (parent || svg).appendChild(e); return e; };
+  mk('circle', { cx: 700, cy: 250, r: 70, fill: '#fff3cf', opacity: 0.85 });
+  const row = (base, hMin, hMax, cols, light, op) => {
+    let x = -20;
+    while (x < 920) {
+      const w = 40 + R() * 70, h = hMin + R() * (hMax - hMin), c = cols[Math.floor(R() * cols.length)], y = base - h;
+      const g = mk('g', { opacity: op });
+      mk('rect', { x, y, width: w, height: h + 200, fill: c }, g);
+      mk('rect', { x: x - 3, y: y - 6, width: w + 6, height: 8, fill: light }, g);
+      const cw = 9, ch = 13, nx = Math.floor((w - 10) / 16), ny = Math.floor((h - 20) / 22);
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) mk('rect', { x: x + 8 + i * 16, y: y + 14 + j * 22, width: cw, height: ch, fill: R() < 0.12 ? '#ffe7a3' : '#a9d6ee', opacity: 0.9 }, g);
+      if (R() < 0.25) { const tx = x + w * 0.3; mk('rect', { x: tx, y: y - 30, width: 18, height: 22, fill: '#8b5e3c' }, g); mk('polygon', { points: `${tx - 2},${y - 30} ${tx + 9},${y - 42} ${tx + 20},${y - 30}`, fill: '#6b4428' }, g); mk('rect', { x: tx + 2, y: y - 8, width: 2, height: 8, fill: '#3a3d44' }, g); mk('rect', { x: tx + 14, y: y - 8, width: 2, height: 8, fill: '#3a3d44' }, g); }
+      x += w + 4 + R() * 10;
+    }
+  };
+  row(520, 160, 330, ['#9fb4c8', '#a9bccd', '#93aabe'], '#c9d6e2', 0.75);
+  row(560, 90, 230, ['#c0574a', '#e0806a', '#e8dcc0', '#3d5a9e', '#d6b44c', '#8a5a3c'], '#f4efe6', 1);
+  mk('rect', { x: 0, y: 560, width: 900, height: 60, fill: '#5b5f68' });
+  for (let x = 10; x < 900; x += 60) mk('rect', { x, y: 588, width: 30, height: 4, fill: '#f3f3ef' });
+})();
+</script>
+</body>
+</html>

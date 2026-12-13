@@ -1,0 +1,65 @@
+{
+  "name": "city",
+  "productName": "City",
+  "version": "0.1.0",
+  "description": "A multiplayer city life sim.",
+  "author": "SmoughTech",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "release": "electron-builder --win --publish always",
+    "server": "node server/server.js",
+    "build:client": "sh client/build.sh"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9",
+    "three": "0.128.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.smoughtech.city",
+    "productName": "City",
+    "copyright": "Copyright © SmoughTech",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "launcher/**/*",
+      "game/**/*",
+      "shared/**/*",
+      "core/shared/**/*",
+      "package.json"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "SmoughTech",
+        "repo": "City",
+        "releaseType": "release"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png",
+      "artifactName": "City-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "City"
+    }
+  }
+}
