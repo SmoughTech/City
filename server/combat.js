@@ -41,6 +41,7 @@ function Combat(ctx) {
     const [bx, bz] = pos(by, byN), [vx, vz] = pos(v, isN);
     let dx = vx - bx, dz = vz - bz; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
     v.hp -= dmg; v.lastHit = t;
+    if (isN && !byN && by.key) { v.hurtBy = v.hurtBy || {}; v.hurtBy[by.key] = (v.hurtBy[by.key] || 0) + 1; } // they will remember who hit them
     ev({ t: 'hit', id: v.id }, vx, vz);
     if (isN) {
       v.x += dx * 0.3; v.z += dz * 0.3;

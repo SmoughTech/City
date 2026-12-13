@@ -9,6 +9,8 @@ const { Life } = require('./life.js');
 const { Traffic } = require('./traffic.js');
 const { Vehicles } = require('./vehicles.js');
 const { Combat } = require('./combat.js');
+const { Economy } = require('./economy.js');
+const { Talk } = require('./talk.js');
 const VERSION = (() => { try { return require('../package.json').version; } catch (e) { return '?'; } })();
 
 const VIEW = 140;        // how far away citizens and cars are sent to a player
@@ -47,6 +49,9 @@ function start(opts = {}) {
   lifeCtx.react = combat.steer;
   const cars = Vehicles({ city, W, players, life, traffic, combat, ev, send, rand: CITY.rng(seed * 7 + 5) });
   for (let i = 0; i < TRAF; i++) cars.addTraffic();
+  const econ = Economy({ city, players, life, ev, send, clock, rand: CITY.rng(seed * 3 + 9) });
+  const talk = Talk({ city, players, life, clock, ev, send, rand: CITY.rng(seed * 5 + 2), log, ai: opts.ai, memory: saved.talks || {}, now: () => hub.time });
+  if (talk.cfg) log(`conversations: ${talk.cfg.provider}${talk.cfg.model ? ' (' + talk.cfg.model + ')' : ''}`); else log('conversations: built-in replies (no model set up)');
   const nearPlayers = (x, z) => { for (const p of players.values()) if (Math.hypot(p.s.x - x, p.s.z - z) < 110) return true; return false; };
 
   const pub = p => ({ id: p.id, name: p.name, look: p.look });
@@ -60,10 +65,11 @@ function start(opts = {}) {
       const look = CITY.cleanLook(m.look || (prof && prof.look));
       const at = prof && prof.x != null ? prof : CITY.spawn(city);
       const s = MOVE.fresh(at.x, W.ground(at.x, at.z, (at.y || 0) + 2), at.z, at.yaw || 0);
-      const p = { id: c.id, c, name, key, look, s, q: [], seq: 0, last: { mx: 0, mz: 0, gait: 1, jump: 0 }, hp: 100, down: 0, veh: 0, seat: 0, combatUntil: 0, knownN: new Set(), knownV: new Set() };
+      const p = { id: c.id, c, name, key, look, s, q: [], seq: 0, last: { mx: 0, mz: 0, gait: 1, jump: 0 }, hp: 100, down: 0, veh: 0, seat: 0, combatUntil: 0, phone: false, shift: null, knownN: new Set(), knownV: new Set() };
+      econ.init(p, prof);
       players.set(c.id, p);
       keep(p);
-      hub.send(c, { t: 'welcome', id: c.id, seed, version: VERSION, server: process.env.SERVER_NAME || 'City', me: pub(p), at: [r2(s.x), r2(s.y), r2(s.z), r2(s.yaw)], h: clock.h, tm: hub.time, pk: [...cars.taken], players: [...players.values()].filter(o => o !== p).map(pub) });
+      hub.send(c, { t: 'welcome', id: c.id, seed, version: VERSION, server: process.env.SERVER_NAME || 'City', me: pub(p), at: [r2(s.x), r2(s.y), r2(s.z), r2(s.yaw)], h: clock.h, tm: hub.time, pk: [...cars.taken], cash: p.cash, bank: p.bank, tx: p.tx.slice(0, 12), ai: talk.cfg ? talk.cfg.provider : '', wage: CITY.WORK.hotdog.wage, players: [...players.values()].filter(o => o !== p).map(pub) });
       hub.broadcast({ t: 'add', p: pub(p) }, c);
       hub.broadcast({ t: 'sys', text: `${name} arrived in the city.` });
       log(`${name} joined (${players.size} online)`);
@@ -71,6 +77,7 @@ function start(opts = {}) {
     },
     leave(c) {
       const p = players.get(c.id); if (!p) return;
+      econ.endShift(p); talk.close(p);
       if (p.veh) { const v = cars.all.get(p.veh); if (v) { v.seats[p.seat] = null; const sin = Math.sin(v.s.yaw), cos = Math.cos(v.s.yaw); p.s.x = v.s.x + cos * (v.T.w / 2 + 0.6); p.s.z = v.s.z - sin * (v.T.w / 2 + 0.6); } p.veh = 0; }
       players.delete(c.id);
       keep(p);
@@ -91,8 +98,14 @@ function start(opts = {}) {
       } else if (m.t === 'look') {
         p.look = CITY.cleanLook(m.look); keep(p);
         hub.broadcast({ t: 'look', id: p.id, look: p.look });
-      } else if (m.t === 'use') cars.use(p, t);
-      else if (m.t === 'punch') combat.punch(p, t);
+      } else if (m.t === 'use') { if (!p.shift) { talk.close(p); cars.use(p, t); } }
+      else if (m.t === 'punch') { if (!p.shift) { talk.close(p); combat.punch(p, t); } }
+      else if (m.t === 'talk') talk.open(p, m.id | 0, t);
+      else if (m.t === 'say') talk.say(p, m.text, t);
+      else if (m.t === 'bye') talk.close(p);
+      else if (m.t === 'atm') econ.atm(p, m.op === 'dep' ? 'dep' : 'wd', m.amt);
+      else if (m.t === 'work') { talk.close(p); econ.work(p, t); }
+      else if (m.t === 'phone') p.phone = !!m.on;
     },
     tick(dt, t) {
       clock.h += dt / CITY.CLOCK.secPerHour;
@@ -106,7 +119,7 @@ function start(opts = {}) {
           if (inp) { p.last = inp; p.seq = inp.s; } else inp = Object.assign({}, p.last, { jump: 0 });
           if (v) { if (p.seat === 0) cars.drive(v, p.down ? {} : inp, dt); continue; }
           const fight = t < p.combatUntil;
-          const mi = p.down ? { mx: 0, mz: 0, gait: 1 } : { mx: inp.mx, mz: inp.mz, gait: fight ? Math.min(1, inp.gait) : inp.gait, jump: inp.jump, face: fight ? inp.face : null };
+          const mi = p.down || p.shift ? { mx: 0, mz: 0, gait: 1 } : { mx: inp.mx, mz: inp.mz, gait: fight ? Math.min(1, inp.gait) : inp.gait, jump: inp.jump, face: fight ? inp.face : null };
           MOVE.step(p.s, mi, dt, W);
         }
       }
@@ -117,6 +130,8 @@ function start(opts = {}) {
       traffic.step(dt, t, [...cars.all.values()], people);
       if ((hub.tickNo & 1) === 0) life.step(dt * 2, t);
       combat.step(dt, t);
+      econ.step(dt, t);
+      talk.step(t);
       // keep the roads full, topping up where nobody is looking
       if (TRAF && traffic.cars.size < TRAF && hub.tickNo % 30 === 0) cars.addTraffic(nearPlayers);
     },
@@ -127,9 +142,9 @@ function start(opts = {}) {
       const mv = me.veh ? cars.all.get(me.veh) : null;
       if (mv && me.seat === 0) { const s = mv.s; out.mv = [r2(s.x), r2(s.y), r2(s.z), Math.round(s.yaw * 1000) / 1000, r2(s.vx), r2(s.vz), Math.round(s.w * 1000) / 1000, Math.round(s.steer * 1000) / 1000]; }
       else if (!mv) { const s = me.s; out.me = [r2(s.x), r2(s.y), r2(s.z), r2(s.vx), r2(s.vy), r2(s.vz), s.g, r2(s.yaw)]; }
-      out.st = [Math.max(0, Math.round(me.hp)), (t < me.combatUntil ? 1 : 0) | (me.down ? 2 : 0), me.veh, me.seat];
+      out.st = [Math.max(0, Math.round(me.hp)), flagsOf(me, t), me.veh, me.seat, me.cash, me.bank, me.shift ? Math.round(me.shift.wage * 100) / 100 : -1];
       const ps = [];
-      for (const p of players.values()) if (p !== me) { const q = p.s; ps.push([p.id, r2(q.x), r2(q.y), r2(q.z), r2(q.yaw), r2(q.vx), r2(q.vz), q.g, (t < p.combatUntil ? 1 : 0) | (p.down ? 2 : 0), p.veh, p.seat]); }
+      for (const p of players.values()) if (p !== me) { const q = p.s; ps.push([p.id, r2(q.x), r2(q.y), r2(q.z), r2(q.yaw), r2(q.vx), r2(q.vz), q.g, flagsOf(p, t), p.veh, p.seat]); }
       out.p = ps;
       // citizens and cars nearby; introduce new ones, say goodbye to ones out of range
       const x = me.s.x, z = me.s.z, n = [], ni = [], seen = new Set();
@@ -139,7 +154,7 @@ function start(opts = {}) {
         if (Math.abs(e.x - x) > VIEW || Math.abs(e.z - z) > VIEW) return;
         seen.add(e.id);
         if (!me.knownN.has(e.id)) { me.knownN.add(e.id); ni.push([e.id, e.look, e.name, e.job, e.work ? e.work.name || '' : '']); }
-        const flags = (e.state === 'down' ? 4 : 0) | (e.state === 'fight' ? 8 : 0) | (e.state === 'wait' || e.state === 'idle' ? 16 : 0) | (e.state === 'flee' ? 32 : 0);
+        const flags = (e.state === 'down' ? 4 : 0) | (e.state === 'fight' ? 8 : 0) | (e.state === 'wait' || e.state === 'idle' || e.state === 'busy' ? 16 : 0) | (e.state === 'flee' ? 32 : 0) | (e.phone ? 64 : 0) | (e.talkWith ? 128 : 0);
         n.push([e.id, Math.round(e.x * 20), Math.round(e.z * 20), Math.round(e.yaw * 100), flags, Math.round(Math.hypot(e.vx, e.vz) * 10), DOING[e.doing] || 0]);
       });
       const ng = [];
@@ -160,12 +175,19 @@ function start(opts = {}) {
     }
   });
 
-  function keep(p) { profiles[p.key] = { x: r2(p.s.x), y: r2(p.s.y), z: r2(p.s.z), yaw: r2(p.s.yaw), look: p.look, seen: Date.now() }; }
-  function save() { for (const p of players.values()) keep(p); store.save({ v: 2, seed, clock: Math.round(clock.h * 1000) / 1000, profiles }); }
+  function keep(p) { profiles[p.key] = { x: r2(p.s.x), y: r2(p.s.y), z: r2(p.s.z), yaw: r2(p.s.yaw), look: p.look, seen: Date.now(), cash: p.cash, bank: p.bank, tx: p.tx }; }
+  function save() {
+    for (const p of players.values()) keep(p);
+    // remember the most recent conversations (a few hundred pairs at most)
+    const keys = Object.keys(talk.memory); if (keys.length > 400) for (const k of keys.slice(0, keys.length - 400)) delete talk.memory[k];
+    store.save({ v: 3, seed, clock: Math.round(clock.h * 1000) / 1000, profiles, talks: talk.memory });
+  }
+  // what others can see about a player: fists up, knocked down, phone out, working a cart
+  function flagsOf(p, t) { return (t < p.combatUntil ? 1 : 0) | (p.down ? 2 : 0) | (p.phone ? 4 : 0) | (p.shift ? 8 : 0); }
   saver = setInterval(save, 60000);
 
   return {
-    hub, city, world: W, players, profiles, save, life, traffic, cars, combat, clock,
+    hub, city, world: W, players, profiles, save, life, traffic, cars, combat, clock, econ, talk,
     stop() { clearInterval(saver); save(); hub.stop(); }
   };
 }

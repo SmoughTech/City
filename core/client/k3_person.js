@@ -11,7 +11,7 @@ class Person {
     this.phase = Math.random() * 6; this.blend = { run: 0, air: 0, idle: 1 };
     this.yaw = 0; this.speed = 0; this.t = Math.random() * 10;
     this.label = null; this.lod = !!opts.lod; this.isFar = false;
-    this.pose = { guard: 0, down: 0, seat: 0, punch: 0, side: 0, flinch: 0 };
+    this.pose = { guard: 0, down: 0, seat: 0, punch: 0, side: 0, flinch: 0, phone: 0, serve: 0 };
     this.setLook(look);
     if (opts.name) this.setName(opts.name);
   }
@@ -61,6 +61,8 @@ class Person {
       return [s, e];
     };
     [j.shL, j.elL] = arm(-1); [j.shR, j.elR] = arm(1);
+    // a phone in the right hand (the -x side), out only when in use
+    { const mb = new MB(); mb.box(0, -0.075, 0, 0.075, 0.15, 0.012, 0x1d1e22); mb.box(0, -0.07, 0.0065, 0.064, 0.13, 0.001, 0x6fc4ff, 'bnew'); const ph = this.phoneMesh = new THREE.Mesh(mb.geometry(), PERSON_MAT); ph.position.set(0.0, -0.34, 0.06); ph.rotation.set(-0.35, 0, 0); ph.visible = false; j.elL.add(ph); }
     const leg = side => {
       const hp = this.part(j.hips, mb => mb.prism(0, -0.43, 0, 0.082 * w, 0.106 * w, 0.43, 6, legSkin === 2 ? skin : bot), side * hip * 0.68, 0, 0);
       const kn = this.part(hp, mb => {
@@ -119,6 +121,29 @@ class Person {
     sp.scale.set(1.1, 0.275, 1); sp.position.y = 2.15 * this.S; sp.renderOrder = 5;
     this.root.add(sp);
   }
+  // a speech bubble over the head for a few seconds
+  say(text) {
+    this.unsay();
+    const cv = document.createElement('canvas'), x = cv.getContext('2d'), W = 512, pad = 22, font = '500 26px system-ui, Segoe UI, sans-serif';
+    x.font = font;
+    const words = String(text).split(/\s+/), lines = []; let cur = '';
+    for (const w of words) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > W - pad * 2 && cur) { lines.push(cur); cur = w; } else cur = t; }
+    if (cur) lines.push(cur);
+    const L = lines.slice(0, 5); if (lines.length > 5) L[4] = L[4].replace(/.{0,3}$/, '…');
+    const lh = 32, H = L.length * lh + pad * 2 + 18, wMax = Math.min(W, Math.max(...L.map(l => x.measureText(l).width)) + pad * 2);
+    cv.width = W; cv.height = 256;
+    x.font = font; const x0 = (W - wMax) / 2, y0 = 256 - H;
+    x.fillStyle = 'rgba(255,255,255,0.95)'; x.strokeStyle = 'rgba(30,40,50,0.25)'; x.lineWidth = 2;
+    x.beginPath(); const r = 18; x.moveTo(x0 + r, y0); x.arcTo(x0 + wMax, y0, x0 + wMax, y0 + H - 18, r); x.arcTo(x0 + wMax, y0 + H - 18, x0, y0 + H - 18, r); x.lineTo(W / 2 + 12, y0 + H - 18); x.lineTo(W / 2, 256); x.lineTo(W / 2 - 12, y0 + H - 18); x.arcTo(x0, y0 + H - 18, x0, y0, r); x.arcTo(x0, y0, x0 + wMax, y0, r); x.closePath(); x.fill(); x.stroke();
+    x.fillStyle = '#1d2733'; x.textAlign = 'center'; x.textBaseline = 'top';
+    L.forEach((l, i) => x.fillText(l, W / 2, y0 + pad + i * lh));
+    const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding;
+    const sp = this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, depthTest: false, toneMapped: false, transparent: true }));
+    sp.scale.set(2.2, 1.1, 1); sp.position.y = 2.15 * (this.S || 1) + (this.label ? 0.85 : 0.6); sp.renderOrder = 6;
+    this.root.add(sp); this.bubbleT = 4 + Math.min(6, String(text).length / 14);
+  }
+  unsay() { if (!this.bubble) return; this.root.remove(this.bubble); if (this.bubble.material.map && this.bubble.material.map.dispose) this.bubble.material.map.dispose(); if (this.bubble.material.dispose) this.bubble.material.dispose(); this.bubble = null; }
+  tickBubble(dt) { if (this.bubble && (this.bubbleT -= dt) <= 0) this.unsay(); }
   // far away: one cheap mesh and no animation
   setFar(f) { if (!this.lod || f === this.isFar) return; if (f && this.rag) this.getUp(); this.isFar = f; this.body.visible = !f; this.far.visible = f; }
   punch(side) { this.pose.punch = 1; this.pose.side = side; }
@@ -133,7 +158,7 @@ class Person {
     let d = st.yaw - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     this.yaw += d * Math.min(1, dt * (st.seat ? 30 : 14));
     this.root.rotation.y = this.yaw;
-    if (this.isFar) { this.far.rotation.x = st.down ? -1.5 : 0; this.far.position.y = st.down ? 0.15 : 0; return; }
+    if (this.isFar) { this.far.rotation.x = st.down ? -1.5 : 0; this.far.position.y = st.down ? 0.15 : 0; this.tickBubble(dt); return; }
     const sp = st.seat ? 0 : Math.hypot(st.vx || 0, st.vz || 0);
     this.speed += (sp - this.speed) * Math.min(1, dt * 10);
     const v = this.speed, air = st.g || st.seat || st.down ? 0 : 1;
@@ -142,6 +167,9 @@ class Person {
     const run = clamp((v - 2.2) / 3.5, 0, 1); B.run += (run - B.run) * Math.min(1, dt * 6);
     const ease = (k, want, rate) => { P[k] += (want - P[k]) * Math.min(1, dt * rate); };
     ease('guard', st.guard ? 1 : 0, 10); ease('down', st.down ? 1 : 0, st.down ? 9 : 3); ease('seat', st.seat ? 1 : 0, 20);
+    ease('phone', st.phone && !st.seat ? 1 : 0, 8); ease('serve', st.serve ? 1 : 0, 6);
+    this.phoneMesh.visible = P.phone > 0.3;
+    this.tickBubble(dt);
     P.punch = Math.max(0, P.punch - dt / 0.3); P.flinch = Math.max(0, P.flinch - dt / 0.35);
     const move = clamp(v / 1.2, 0, 1);
     // one stride (two steps) covers more ground the faster you go
@@ -162,6 +190,10 @@ class Person {
     // fists up: guard, then the punching arm shoots out and back
     const g = P.guard;
     if (g > 0.01) { lx = lerp(lx, -0.95, g); rx = lerp(rx, -0.8, g); lz = lerp(lz, 0.35, g); rz = lerp(rz, -0.35, g); le = lerp(le, -2.05, g); re = lerp(re, -2.15, g); }
+    // working the cart: both hands busy over the grill
+    if (P.serve > 0.01) { const w = Math.sin(this.t * 5.5) * 0.18; lx = lerp(lx, -0.95 + w, P.serve); rx = lerp(rx, -0.85 - w, P.serve); le = lerp(le, -0.75, P.serve); re = lerp(re, -0.8, P.serve); lz = lerp(lz, 0.15, P.serve); rz = lerp(rz, -0.15, P.serve); }
+    // looking at a phone: right hand up in front of the face
+    if (P.phone > 0.01) { lx = lerp(lx, -1.25, P.phone); lz = lerp(lz, 0.42, P.phone); le = lerp(le, -1.85, P.phone); }
     if (P.punch > 0) {
       const k = Math.sin(Math.PI * (1 - P.punch));
       if (P.side) { rx = lerp(rx, -1.6, k); rz = lerp(rz, -0.12, k); re = lerp(re, -0.1, k); } else { lx = lerp(lx, -1.6, k); lz = lerp(lz, 0.12, k); le = lerp(le, -0.1, k); }

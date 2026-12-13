@@ -64,6 +64,58 @@ button{font:inherit;cursor:pointer}
 #speedo{position:absolute;right:24px;bottom:120px;background:rgba(20,30,42,.55);color:#fff;padding:8px 16px;border-radius:12px;text-align:right}
 #speedo b{font-size:30px;font-variant-numeric:tabular-nums}
 #speedo small{display:block;font-size:11px;letter-spacing:.12em;opacity:.8}
+/* phone */
+#phone{position:fixed;left:50%;bottom:-8px;transform:translateX(-50%) rotate(-2deg);width:300px;height:600px;background:#15171b;border-radius:42px;padding:14px;box-shadow:0 30px 60px rgba(0,0,0,.45),inset 0 0 0 2px #2c2f36;z-index:15;transition:transform .25s}
+#phone.hide{display:block!important;transform:translate(-50%,110%) rotate(-2deg);pointer-events:none}
+#phScreen{position:relative;width:100%;height:100%;border-radius:30px;overflow:hidden;background:linear-gradient(160deg,#1d6f86,#2a3f6e 60%,#3b2a5a);color:#fff;font:14px system-ui;display:flex;flex-direction:column}
+#phBar{display:flex;justify-content:space-between;padding:10px 18px 4px;font-size:12px;font-weight:600}
+#phBody{flex:1;overflow:auto;padding:8px 16px 16px}
+#phHome .big{font-size:58px;font-weight:200;text-align:center;margin:28px 0 0;letter-spacing:.02em}
+#phHome .date{text-align:center;opacity:.85;margin-bottom:34px}
+#phHome .apps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px}
+.app{display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;font-size:11px}
+.app i{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:24px;box-shadow:0 4px 10px rgba(0,0,0,.25)}
+.phHead{display:flex;align-items:center;gap:8px;margin:4px 0 12px}
+.phHead b{font-size:20px}
+.phBack{cursor:pointer;background:rgba(255,255,255,.15);border-radius:999px;padding:3px 10px;font-size:13px}
+.card{background:rgba(255,255,255,.12);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.card .lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;opacity:.75}
+.card .amt{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums}
+.tx{display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.tx .p{color:#8ff0b0}.tx .m{color:#ffb0a0}
+#phMap{width:100%;border-radius:12px;background:#d9dde2;display:block}
+.phBtn{display:block;width:100%;margin-top:8px;border:0;border-radius:10px;padding:10px;background:#fff;color:#1d2733;font-weight:700}
+.phHint{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:11px;opacity:.7}
+/* talking */
+#talk{position:fixed;right:20px;top:70px;bottom:20px;width:360px;background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(20,40,60,.3);display:flex;flex-direction:column;z-index:12}
+#talk header{padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+#talk header b{font-size:17px}#talk header div{font-size:12px;color:var(--dim)}
+#talkLog{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+#talkLog .m{max-width:80%;padding:8px 12px;border-radius:14px;font-size:14px;line-height:1.35;user-select:text}
+#talkLog .them{align-self:flex-start;background:#eef2f5}
+#talkLog .me{align-self:flex-end;background:var(--accent);color:#fff}
+#talkLog .typing{align-self:flex-start;color:var(--dim);font-style:italic;font-size:13px}
+#talkLog .old{opacity:.55}
+#talk footer{padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:8px}
+#talkIn{flex:1;font:14px system-ui;padding:9px 12px;border:1px solid var(--line);border-radius:10px;outline:none}
+#talk .note{font-size:11px;color:var(--dim);padding:0 14px 8px}
+/* cash machine */
+#atm{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:14;background:rgba(10,20,30,.35)}
+#atm .box{width:380px;background:#24364a;border-radius:16px;padding:18px;color:#e9f3ff;box-shadow:0 14px 40px rgba(0,0,0,.4);border:3px solid #2e86c1}
+#atm h3{margin:0 0 10px;font-size:16px;letter-spacing:.1em;color:#7fd0f0}
+#atm .row{display:flex;justify-content:space-between;font-size:15px;margin:4px 0}
+#atm .row b{font-variant-numeric:tabular-nums}
+#atm .btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:14px 0 10px}
+#atm button{border:0;border-radius:9px;padding:10px;background:#3b5a7a;color:#fff;font-weight:600}
+#atm button:hover{background:#4a6d92}
+#atm input{width:100%;font:16px system-ui;padding:9px 11px;border-radius:9px;border:0;outline:none;margin-bottom:8px}
+#atmMsg{min-height:20px;font-size:13px;color:#ffd98a;margin-top:6px}
+/* work and money */
+#shiftHud{position:absolute;left:50%;top:16px;transform:translateX(-50%);background:rgba(214,60,47,.9);color:#fff;padding:8px 16px;border-radius:12px;font-size:13px;font-weight:600;text-align:center}
+#shiftHud small{display:block;font-weight:500;opacity:.9}
+#toast{position:absolute;right:18px;top:52px;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+#toast div{background:rgba(39,174,96,.92);color:#fff;padding:5px 12px;border-radius:10px;font-weight:700;font-size:13px;transition:opacity .8s}
+#toast div.neg{background:rgba(52,73,94,.9)}
 #clickHint{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:rgba(20,30,42,.6);color:#fff;padding:8px 16px;border-radius:999px;font-size:13px}
 /* menu */
 #menu{position:fixed;inset:0;background:rgba(15,25,35,.35);display:flex;align-items:center;justify-content:center;z-index:20}
@@ -107,12 +159,26 @@ button{font:inherit;cursor:pointer}
   <div id="hpw" class="hide"><span id="hpT">HEALTH</span><div class="bar"><i id="hpF"></i></div></div>
   <div id="prompt" class="hide"></div>
   <div id="npc" class="hide"></div>
+  <div id="shiftHud" class="hide"></div>
+  <div id="toast"></div>
   <div id="speedo" class="hide"><b id="spd">0</b><small>KM/H</small></div>
   <div id="net">—</div>
-  <div id="keys"><b>W A S D</b> move · <b>Shift</b> run · <b>C</b> walk · <b>Space</b> jump<br><b>Click</b> punch · <b>F</b> get in / out of a car<br>Driving: <b>W</b> gas · <b>S</b> brake / reverse · <b>Space</b> handbrake<br><b>Mouse</b> look · <b>Wheel</b> zoom · <b>Enter</b> chat · <b>Esc</b> menu · <b>H</b> hide</div>
+  <div id="keys"><b>W A S D</b> move · <b>Shift</b> run · <b>C</b> walk · <b>Space</b> jump<br><b>Click</b> punch · <b>F</b> get in / out of a car<br><b>E</b> talk · cash machine · work · <b>P</b> phone<br>Driving: <b>W</b> gas · <b>S</b> brake / reverse · <b>Space</b> handbrake<br><b>Mouse</b> look · <b>Wheel</b> zoom · <b>Enter</b> chat · <b>Esc</b> menu · <b>H</b> hide</div>
   <div id="chat"><div id="log"></div><input id="chatIn" class="hide" maxlength="200" placeholder="Say something… (Enter to send, Esc to cancel)"></div>
   <div id="clickHint" class="hide">Click to look around with the mouse</div>
 </div>
+
+<div id="phone" class="hide"><div id="phScreen"><div id="phBar"><span id="phTime">9:41</span><span>●●● 5G ▮</span></div><div id="phBody"></div><div class="phHint">P or Esc to put it away</div></div></div>
+<div id="talk" class="hide"><header><b id="talkName">—</b><div id="talkJob"></div></header><div id="talkLog"></div><div class="note" id="talkNote"></div><footer><input id="talkIn" maxlength="240" placeholder="Say something… (Enter)" autocomplete="off"><button class="ghost" id="talkBye">Leave</button></footer></div>
+<div id="atm" class="hide"><div class="box">
+  <h3>CITY BANK · CASH MACHINE</h3>
+  <div class="row"><span>Cash on you</span><b id="atmCash">$0</b></div><div class="row"><span>Bank balance</span><b id="atmBank">$0</b></div>
+  <div class="btns"><button data-w="20">Take $20</button><button data-w="50">Take $50</button><button data-w="100">Take $100</button></div>
+  <input id="atmAmt" type="number" min="1" step="1" placeholder="Other amount">
+  <div style="display:flex;gap:8px"><button id="atmDep" style="flex:1">Deposit</button><button id="atmWd" style="flex:1">Withdraw</button><button id="atmAll" style="flex:1.3">Deposit all cash</button></div>
+  <div id="atmMsg"></div>
+  <button id="atmClose" style="width:100%;margin-top:10px;background:#18283a">Done</button>
+</div></div>
 
 <div id="menu" class="hide"><div class="box">
   <h2>Paused</h2>
@@ -129,7 +195,7 @@ button{font:inherit;cursor:pointer}
 <script src="../core/shared/move.js"></script>
 <script src="../core/shared/vehicle.js"></script>
 <script>
-var APP_VERSION = "0.4.0";
+var APP_VERSION = "0.5.0";
 'use strict';
 /* ================= CORE: graphics =================
    Colours are written as screen colours (0xrrggbb). Light adds up properly only in linear space, so lin() turns them linear for
@@ -324,7 +390,7 @@ class Person {
     this.phase = Math.random() * 6; this.blend = { run: 0, air: 0, idle: 1 };
     this.yaw = 0; this.speed = 0; this.t = Math.random() * 10;
     this.label = null; this.lod = !!opts.lod; this.isFar = false;
-    this.pose = { guard: 0, down: 0, seat: 0, punch: 0, side: 0, flinch: 0 };
+    this.pose = { guard: 0, down: 0, seat: 0, punch: 0, side: 0, flinch: 0, phone: 0, serve: 0 };
     this.setLook(look);
     if (opts.name) this.setName(opts.name);
   }
@@ -374,6 +440,8 @@ class Person {
       return [s, e];
     };
     [j.shL, j.elL] = arm(-1); [j.shR, j.elR] = arm(1);
+    // a phone in the right hand (the -x side), out only when in use
+    { const mb = new MB(); mb.box(0, -0.075, 0, 0.075, 0.15, 0.012, 0x1d1e22); mb.box(0, -0.07, 0.0065, 0.064, 0.13, 0.001, 0x6fc4ff, 'bnew'); const ph = this.phoneMesh = new THREE.Mesh(mb.geometry(), PERSON_MAT); ph.position.set(0.0, -0.34, 0.06); ph.rotation.set(-0.35, 0, 0); ph.visible = false; j.elL.add(ph); }
     const leg = side => {
       const hp = this.part(j.hips, mb => mb.prism(0, -0.43, 0, 0.082 * w, 0.106 * w, 0.43, 6, legSkin === 2 ? skin : bot), side * hip * 0.68, 0, 0);
       const kn = this.part(hp, mb => {
@@ -432,6 +500,29 @@ class Person {
     sp.scale.set(1.1, 0.275, 1); sp.position.y = 2.15 * this.S; sp.renderOrder = 5;
     this.root.add(sp);
   }
+  // a speech bubble over the head for a few seconds
+  say(text) {
+    this.unsay();
+    const cv = document.createElement('canvas'), x = cv.getContext('2d'), W = 512, pad = 22, font = '500 26px system-ui, Segoe UI, sans-serif';
+    x.font = font;
+    const words = String(text).split(/\s+/), lines = []; let cur = '';
+    for (const w of words) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > W - pad * 2 && cur) { lines.push(cur); cur = w; } else cur = t; }
+    if (cur) lines.push(cur);
+    const L = lines.slice(0, 5); if (lines.length > 5) L[4] = L[4].replace(/.{0,3}$/, '…');
+    const lh = 32, H = L.length * lh + pad * 2 + 18, wMax = Math.min(W, Math.max(...L.map(l => x.measureText(l).width)) + pad * 2);
+    cv.width = W; cv.height = 256;
+    x.font = font; const x0 = (W - wMax) / 2, y0 = 256 - H;
+    x.fillStyle = 'rgba(255,255,255,0.95)'; x.strokeStyle = 'rgba(30,40,50,0.25)'; x.lineWidth = 2;
+    x.beginPath(); const r = 18; x.moveTo(x0 + r, y0); x.arcTo(x0 + wMax, y0, x0 + wMax, y0 + H - 18, r); x.arcTo(x0 + wMax, y0 + H - 18, x0, y0 + H - 18, r); x.lineTo(W / 2 + 12, y0 + H - 18); x.lineTo(W / 2, 256); x.lineTo(W / 2 - 12, y0 + H - 18); x.arcTo(x0, y0 + H - 18, x0, y0, r); x.arcTo(x0, y0, x0 + wMax, y0, r); x.closePath(); x.fill(); x.stroke();
+    x.fillStyle = '#1d2733'; x.textAlign = 'center'; x.textBaseline = 'top';
+    L.forEach((l, i) => x.fillText(l, W / 2, y0 + pad + i * lh));
+    const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding;
+    const sp = this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, depthTest: false, toneMapped: false, transparent: true }));
+    sp.scale.set(2.2, 1.1, 1); sp.position.y = 2.15 * (this.S || 1) + (this.label ? 0.85 : 0.6); sp.renderOrder = 6;
+    this.root.add(sp); this.bubbleT = 4 + Math.min(6, String(text).length / 14);
+  }
+  unsay() { if (!this.bubble) return; this.root.remove(this.bubble); if (this.bubble.material.map && this.bubble.material.map.dispose) this.bubble.material.map.dispose(); if (this.bubble.material.dispose) this.bubble.material.dispose(); this.bubble = null; }
+  tickBubble(dt) { if (this.bubble && (this.bubbleT -= dt) <= 0) this.unsay(); }
   // far away: one cheap mesh and no animation
   setFar(f) { if (!this.lod || f === this.isFar) return; if (f && this.rag) this.getUp(); this.isFar = f; this.body.visible = !f; this.far.visible = f; }
   punch(side) { this.pose.punch = 1; this.pose.side = side; }
@@ -446,7 +537,7 @@ class Person {
     let d = st.yaw - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     this.yaw += d * Math.min(1, dt * (st.seat ? 30 : 14));
     this.root.rotation.y = this.yaw;
-    if (this.isFar) { this.far.rotation.x = st.down ? -1.5 : 0; this.far.position.y = st.down ? 0.15 : 0; return; }
+    if (this.isFar) { this.far.rotation.x = st.down ? -1.5 : 0; this.far.position.y = st.down ? 0.15 : 0; this.tickBubble(dt); return; }
     const sp = st.seat ? 0 : Math.hypot(st.vx || 0, st.vz || 0);
     this.speed += (sp - this.speed) * Math.min(1, dt * 10);
     const v = this.speed, air = st.g || st.seat || st.down ? 0 : 1;
@@ -455,6 +546,9 @@ class Person {
     const run = clamp((v - 2.2) / 3.5, 0, 1); B.run += (run - B.run) * Math.min(1, dt * 6);
     const ease = (k, want, rate) => { P[k] += (want - P[k]) * Math.min(1, dt * rate); };
     ease('guard', st.guard ? 1 : 0, 10); ease('down', st.down ? 1 : 0, st.down ? 9 : 3); ease('seat', st.seat ? 1 : 0, 20);
+    ease('phone', st.phone && !st.seat ? 1 : 0, 8); ease('serve', st.serve ? 1 : 0, 6);
+    this.phoneMesh.visible = P.phone > 0.3;
+    this.tickBubble(dt);
     P.punch = Math.max(0, P.punch - dt / 0.3); P.flinch = Math.max(0, P.flinch - dt / 0.35);
     const move = clamp(v / 1.2, 0, 1);
     // one stride (two steps) covers more ground the faster you go
@@ -475,6 +569,10 @@ class Person {
     // fists up: guard, then the punching arm shoots out and back
     const g = P.guard;
     if (g > 0.01) { lx = lerp(lx, -0.95, g); rx = lerp(rx, -0.8, g); lz = lerp(lz, 0.35, g); rz = lerp(rz, -0.35, g); le = lerp(le, -2.05, g); re = lerp(re, -2.15, g); }
+    // working the cart: both hands busy over the grill
+    if (P.serve > 0.01) { const w = Math.sin(this.t * 5.5) * 0.18; lx = lerp(lx, -0.95 + w, P.serve); rx = lerp(rx, -0.85 - w, P.serve); le = lerp(le, -0.75, P.serve); re = lerp(re, -0.8, P.serve); lz = lerp(lz, 0.15, P.serve); rz = lerp(rz, -0.15, P.serve); }
+    // looking at a phone: right hand up in front of the face
+    if (P.phone > 0.01) { lx = lerp(lx, -1.25, P.phone); lz = lerp(lz, 0.42, P.phone); le = lerp(le, -1.85, P.phone); }
     if (P.punch > 0) {
       const k = Math.sin(Math.PI * (1 - P.punch));
       if (P.side) { rx = lerp(rx, -1.6, k); rz = lerp(rz, -0.12, k); re = lerp(re, -0.1, k); } else { lx = lerp(lx, -1.6, k); lz = lerp(lz, 0.12, k); le = lerp(le, -0.1, k); }
@@ -579,6 +677,12 @@ const Cam = {
     if (py < 0.35) py = 0.35;
     this.pos.set(px, py, pz);
     const c = GFX.camera; c.position.copy(this.pos); c.lookAt(this.target);
+  },
+  // first person, from the eyes (looking at the phone): the body is hidden, the view keeps the camera's heading
+  firstPerson(at, person) {
+    const S = person ? person.S || 1 : 1, eye = at.y + 1.62 * S, [fx, fz] = this.fwd();
+    const c = GFX.camera; c.position.set(at.x + fx * 0.12, eye, at.z + fz * 0.12);
+    c.lookAt(at.x + fx * 5, eye - 0.35, at.z + fz * 5);
   },
   // an orbit for showing a character (the creator screen)
   showcase(dt, at, t) {
@@ -687,7 +791,7 @@ const Net = {
     if (e.lengthSq() > 25) { this.err.set(0, 0, 0); this.errYaw = 0; } else { this.err.add(e); let dy = yaw0 - s.yaw; this.errYaw += Math.atan2(Math.sin(dy), Math.cos(dy)); }
   },
   // the server ignores walking while you are knocked down, and turns you to face your aim in a fight
-  footInput(inp) { return this.status[1] & 2 ? { mx: 0, mz: 0, gait: 1 } : inp; },
+  footInput(inp) { return this.status[1] & 10 ? { mx: 0, mz: 0, gait: 1 } : inp; },
   // called every frame with the current input; runs the fixed 30 Hz steps
   tick(dt, input) {
     if (!this.me) return;
@@ -726,7 +830,7 @@ const Net = {
     const [A, B, k] = this.bracket(b);
     let dy = B[4] - A[4]; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     st.x = lerp(A[1], B[1], k); st.y = lerp(A[2], B[2], k); st.z = lerp(A[3], B[3], k); st.yaw = A[4] + dy * Math.min(1, k);
-    st.vx = B[5]; st.vz = B[6]; st.g = B[7]; st.guard = B[8] & 1; st.down = B[8] & 2; st.veh = B[9]; st.seat = B[10];
+    st.vx = B[5]; st.vz = B[6]; st.g = B[7]; st.guard = B[8] & 1; st.down = B[8] & 2; st.phone = B[8] & 4; st.serve = B[8] & 8; st.veh = B[9]; st.seat = B[10];
     return st;
   },
   sampleNpc(o) {
@@ -735,7 +839,7 @@ const Net = {
     let dy = B[3] - A[3]; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     st.x = lerp(A[1], B[1], k); st.z = lerp(A[2], B[2], k); st.yaw = A[3] + dy * Math.min(1, k);
     const sp = B[5]; st.vx = Math.sin(st.yaw) * sp; st.vz = Math.cos(st.yaw) * sp; st.g = 1;
-    st.down = B[4] & 4; st.guard = B[4] & 8; st.flee = B[4] & 32; st.doing = B[6];
+    st.down = B[4] & 4; st.guard = B[4] & 8; st.flee = B[4] & 32; st.phone = B[4] & 64; st.talking = B[4] & 128; st.doing = B[6];
     return st;
   },
   sampleCar(o, latest) {
@@ -1393,6 +1497,32 @@ function propMesh(mb, gl, wire, p) {
       wire.pop();
       break;
     }
+    case 'hotdog': {
+      // a steel cart on two wheels with a striped umbrella; the vendor stands behind it (local -z)
+      const steel = 0xc9ccd1;
+      mb.span(-0.9, 0.35, -0.5, 0.9, 1.0, 0.5, steel, '');
+      mb.span(-0.92, 0.98, -0.52, 0.92, 1.04, 0.52, 0xe8eaee, '');
+      mb.box(0, 0.45, 0.505, 1.5, 0.42, 0.01, 0xd63c2f, 'bn');                                    // red front panel
+      mb.box(0, 0.5, 0.515, 1.1, 0.3, 0.01, 0xf4d03f, 'bn');                                      // yellow sign
+      mb.box(-0.35, 1.04, 0, 0.5, 0.1, 0.4, 0x8a8d92); mb.box(0.35, 1.04, -0.05, 0.42, 0.14, 0.32, 0x6b6e74); // grill and steam tray
+      for (let i = 0; i < 4; i++) mb.box(-0.5 + i * 0.1, 1.14, 0.05, 0.05, 0.04, 0.16, 0xc0703a);  // sausages
+      mb.box(0.75, 1.04, 0.25, 0.12, 0.2, 0.12, 0xd63c2f); mb.box(0.6, 1.04, 0.25, 0.12, 0.2, 0.12, 0xf1c40f); // ketchup, mustard
+      for (const sx of [-1, 1]) { mb.push().at(sx * 0.95, 0.3, 0, 0, 0, Math.PI / 2); mb.prism(0, -0.04, 0, 0.3, 0.3, 0.08, 10, 0x2b2d31); mb.pop(); }
+      mb.box(0, 0.05, 0.45, 0.06, 0.3, 0.06, 0x6b6e74);
+      mb.prism(0.0, 1.04, 0, 0.03, 0.03, 1.4, 6, 0xd8d8d8);
+      // umbrella: alternating red and white panels
+      for (let i = 0; i < 10; i++) { const a0 = i / 10 * Math.PI * 2, a1 = (i + 1) / 10 * Math.PI * 2, r = 1.25; mb.tri([0, 2.75, 0], [Math.sin(a1) * r, 2.35, Math.cos(a1) * r], [Math.sin(a0) * r, 2.35, Math.cos(a0) * r], i % 2 ? 0xf7f3ea : 0xd63c2f); mb.tri([0, 2.74, 0], [Math.sin(a0) * r, 2.34, Math.cos(a0) * r], [Math.sin(a1) * r, 2.34, Math.cos(a1) * r], 0x8a2a22); }
+      break;
+    }
+    case 'atm': {
+      // a cash machine set into the wall, facing the pavement (local +z)
+      mb.span(-0.38, 0, -0.25, 0.38, 1.85, 0.12, 0x3d4a5a, 'b');
+      mb.span(-0.42, 1.85, -0.25, 0.42, 2.0, 0.2, 0x2e86c1, 'b');                                  // lit header
+      mb.box(0, 1.2, 0.13, 0.42, 0.3, 0.01, 0x7fd0f0, 'bn');                                       // screen
+      mb.push().at(0, 0.9, 0.12, 0, -0.5); mb.box(0, 0, 0.05, 0.4, 0.03, 0.18, 0x2b2d31); mb.pop(); // keypad shelf
+      mb.box(0.12, 1.05, 0.135, 0.12, 0.02, 0.01, 0x111111, 'bn'); mb.box(0, 0.62, 0.135, 0.3, 0.03, 0.01, 0x111111, 'bn'); // card and cash slots
+      break;
+    }
     case 'fountain': {
       const st = 0xd0cabf;
       mb.prism(0, 0, 0, 2.7, 2.7, 0.65, 8, st, shade(st, 0.9));
@@ -1658,10 +1788,13 @@ const UI = {
     // what F would do
     let prompt = '';
     if (Net.veh) prompt = Net.mode === 'drive' && Math.abs(car ? car.sp : 0) > 7 ? '' : 'Get out';
-    else if (!down) { const c = this.nearCar(view); if (c) prompt = c; }
-    show('prompt', !!prompt); if (prompt) $('prompt').innerHTML = `<b>F</b>${prompt}`;
+    else if (!down && !Work.on) { const c = this.nearCar(view); if (c) prompt = c; }
+    const act = TalkUI.open || ATMUI.open ? null : interaction(view);
+    const html = (prompt ? `<b>F</b>${prompt}` : '') + (prompt && act ? ' &nbsp;·&nbsp; ' : '') + (act ? `<b>E</b>${this.esc(act.label)}` : '');
+    show('prompt', !!html); if (html) $('prompt').innerHTML = html;
+    Work.hud();
     // the citizen in front of you
-    const n = Net.veh ? null : Crowd.nearest(view, Game.me ? Game.me.yaw : 0);
+    const n = Net.veh || TalkUI.open ? null : Crowd.nearest(view, Game.me ? Game.me.yaw : 0);
     show('npc', !!n);
     if (n) {
       const i = n.info, st = n.st, job = i.job ? (i.place && !/^(retired|student|between jobs|driver)$/.test(i.job) ? `${i.job} at ${i.place}` : i.job) : '';
@@ -1698,15 +1831,22 @@ const Game = {
     Input.init(GFX.renderer.domElement);
     CityView.build(1);
     Cam.init(CityView.world); Net.world = CityView.world; Person.world = CityView.world;
-    UI.init();
+    UI.init(); Phone.init(); TalkUI.init(); ATMUI.init();
     this.spot = CITY.spawn(CityView.city, () => 0.4);
     this.preview(UI.look);
     Sky.apply(this.hour);
-    GFX.renderer.domElement.addEventListener('click', () => { if (this.mode === 'play' && !UI.menuOpen) Input.lock(); });
-    Input.onLock = locked => { UI.hint(); if (!locked && this.mode === 'play' && !UI.menuOpen && document.activeElement !== $('chatIn')) UI.menu(true); };
+    const busy = () => Phone.open || TalkUI.open || ATMUI.open;
+    GFX.renderer.domElement.addEventListener('click', () => { if (this.mode === 'play' && !UI.menuOpen && !busy()) Input.lock(); });
+    Input.onLock = locked => { UI.hint(); if (!locked && this.mode === 'play' && !UI.menuOpen && !busy() && document.activeElement !== $('chatIn')) UI.menu(true); };
     Input.onKey = e => {
       if (this.mode !== 'play') return false;
-      if (e.code === 'Escape') { if (performance.now() - (UI.menuAt || 0) < 400) return true; if (UI.menuOpen) UI.resume(); else UI.menu(true); return true; }
+      if (e.code === 'Escape') {
+        if (TalkUI.open) { Net.send({ t: 'bye' }); return true; }
+        if (ATMUI.open) { ATMUI.close(); return true; }
+        if (Phone.open) { Phone.toggle(false); return true; }
+        if (performance.now() - (UI.menuAt || 0) < 400) return true; if (UI.menuOpen) UI.resume(); else UI.menu(true); return true;
+      }
+      if (e.code === 'KeyP' && !UI.menuOpen && !TalkUI.open && !ATMUI.open && !Net.veh) { Phone.toggle(); return true; }
       if (UI.menuOpen) return true;
       if (e.code === 'Enter') { UI.chatOpen(); return true; }
       if (e.code === 'KeyH') { $('keys').classList.toggle('hide'); return true; }
@@ -1735,6 +1875,7 @@ const Game = {
         this.me = new Person(m.me.look); GFX.scene.add(this.me.root);
         for (const p of m.players) this.addPerson(p);
         Cam.yaw = m.at[3]; Cam.pitch = 0.3; Cam.want = Cam.dist = 6;
+        Money.set(m); Money.wage = m.wage || 16; this.ai = m.ai;
         this.mode = 'play'; UI.playing();
         UI.say(`Welcome to the city, <b>${UI.esc(m.me.name)}</b>. Click to look around; F gets you into a car.`, true);
       },
@@ -1747,6 +1888,14 @@ const Game = {
       npcIn: id => Crowd.add(id), npcOut: id => Crowd.remove(id),
       carIn: id => CarViews.add(id), carOut: id => CarViews.remove(id),
       pk: m => CityView.hideParked(m.i),
+      talk: m => { if (Phone.open) Phone.toggle(false); TalkUI.start(m); },
+      talkLine: m => TalkUI.add(m.text, false),
+      talkEnd: m => TalkUI.end(m.text),
+      bubble: m => { const p = this.who(m.id); if (p) p.say(m.text); },
+      money: m => { Money.set(m); if (m.note && m.amt) Money.toast(`${m.amt > 0 ? '+' : '-'}$${Math.abs(m.amt).toFixed(2)} ${/^Tip/.test(m.note) ? 'tip' : /Wages/.test(m.note) ? 'wages' : ''}`, m.amt < 0); if (ATMUI.open) ATMUI.fill(); },
+      atmMsg: m => { $('atmMsg').textContent = m.text; },
+      shift: m => Work.set(m),
+      sale: m => { if (m.by === Net.id) { Work.sales++; Work.tips += m.tip || 0; Work.hud(); } const n = this.who(m.id); if (n) n.say(m.tip ? pick2(['Thanks!', 'Keep the change.', 'Smells great!', 'Perfect, thanks.']) : pick2(['Thanks.', 'Cheers.'])); },
       pu: m => { if (m.id === Net.id) return; const p = this.who(m.id); if (p) p.punch(m.side); },
       hit: m => { const p = this.who(m.id); if (p) p.flinch(); if (m.id === Net.id) this.shake = Math.max(this.shake, 0.25); },
       // knocked over: the body goes limp with the blow's direction and force
@@ -1803,7 +1952,8 @@ const Game = {
     inp.mx = inp.mz = inp.th = inp.st = 0; inp.hb = false; inp.face = null;
     if (free) {
       Cam.input(Input.dx, Input.dy, Input.wheel);
-      if (Input.pressed('KeyF')) Net.send({ t: 'use' });
+      if (Input.pressed('KeyF') && !Work.on) { if (Phone.open) Phone.toggle(false); Net.send({ t: 'use' }); }
+      if (Input.pressed('KeyE') && !ATMUI.open && !TalkUI.open) { const a = interaction(this.view); if (a) { if (Phone.open) Phone.toggle(false); a.act(); } }
       if (mode === 'foot') {
         const f = (Input.held('KeyW', 'ArrowUp') ? 1 : 0) - (Input.held('KeyS', 'ArrowDown') ? 1 : 0);
         const r = (Input.held('KeyD', 'ArrowRight') ? 1 : 0) - (Input.held('KeyA', 'ArrowLeft') ? 1 : 0);
@@ -1813,7 +1963,7 @@ const Game = {
         if (Input.pressed('KeyC')) this.walk = !this.walk;
         if (Input.pressed('Space')) inp.jump = true;
         // a click throws a punch and puts your fists up; they come down after four quiet seconds
-        if (Input.clicks && !(Net.status[1] & 2) && now >= (this.punchAt || 0)) { this.punchAt = now + 0.4; Net.send({ t: 'punch' }); this.fightUntil = now + 4; if (this.me) this.me.punch((this.side = this.side ? 0 : 1)); }
+        if (Input.clicks && !(Net.status[1] & 10) && !Phone.open && now >= (this.punchAt || 0)) { this.punchAt = now + 0.4; Net.send({ t: 'punch' }); this.fightUntil = now + 4; if (this.me) this.me.punch((this.side = this.side ? 0 : 1)); }
         if (now < this.fightUntil) inp.face = Cam.yaw;
       } else if (mode === 'drive') {
         inp.th = (Input.held('KeyW', 'ArrowUp') ? 1 : 0) - (Input.held('KeyS', 'ArrowDown') ? 1 : 0);
@@ -1832,7 +1982,7 @@ const Game = {
     // driving: brake lights when braking
     this.view.braking = mode === 'drive' && (inp.hb || (inp.th < 0 && (v.vx * Math.sin(v.yaw) + v.vz * Math.cos(v.yaw)) > 0.5));
     if (this.me) {
-      if (!(car && this.sit(this.me, Net.veh, Net.seat, dt))) { this.sit(this.me, 0); this.me.update(dt, Object.assign({}, v, { guard: fighting || (Net.status[1] & 1), down: Net.status[1] & 2 })); }
+      if (!(car && this.sit(this.me, Net.veh, Net.seat, dt))) { this.sit(this.me, 0); this.me.update(dt, Object.assign({}, v, { guard: fighting || (Net.status[1] & 1), down: Net.status[1] & 2, phone: Phone.open, serve: !!Work.on })); }
     }
     // other players, on foot or in their seats
     for (const [id, o] of Net.others) {
@@ -1846,13 +1996,16 @@ const Game = {
     Crowd.update(dt, camAt);
     if (!frozen) {
       if (car) { Cam.chase(dt, car.yaw, car.sp || 0); Cam.update(dt, car, 1.35); }
+      else if (Phone.open) Cam.firstPerson(v, this.me);
       else Cam.update(dt, v, 1.42 * h);
+      if (this.me && !car) this.me.root.visible = !Phone.open;
       if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 1.5); const k = this.shake * 0.15; GFX.camera.position.x += (Math.random() - 0.5) * k; GFX.camera.position.y += (Math.random() - 0.5) * k; }
       GFX.follow(camAt);
     }
     if ((this.hudT -= dt) <= 0) { this.hudT = 0.2; UI.hudTick(camAt, car); }
   }
 };
+const pick2 = a => a[Math.floor(Math.random() * a.length)];
 addEventListener('load', () => Game.boot());
 'use strict';
 /* ================= CITY: the living world on screen =================
@@ -1910,6 +2063,7 @@ const Crowd = {
       st.y = W.ground(st.x, st.z, 1.2);
       const d = Math.hypot(st.x - cam.x, st.z - cam.z);
       p.setFar(d > 42);
+      st.serve = false;
       p.update(dt, st);
     }
   },
@@ -2043,6 +2197,175 @@ const CarViews = {
     }
   }
 };
+'use strict';
+/* ================= CITY: phone, conversations, cash machines, work ================= */
+const fmt$ = v => (v < 0 ? '-$' : '$') + Math.abs(v).toFixed(2);
+const clockText = h => { const hd = ((h % 24) + 24) % 24, hh = Math.floor(hd), mm = Math.floor((hd - hh) * 60); return `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')}`; };
+
+// what you have: cash, bank, the last few transactions (from the server)
+const Money = {
+  cash: 0, bank: 0, tx: [], wage: 16,
+  set(m) { if (m.cash != null) this.cash = m.cash; if (m.bank != null) this.bank = m.bank; if (m.tx) this.tx = m.tx; if (Phone.open && /money|home/.test(Phone.app)) Phone.render(); },
+  toast(text, neg) {
+    const d = document.createElement('div'); d.textContent = text; if (neg) d.className = 'neg';
+    $('toast').appendChild(d); setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 800); }, 2600);
+  }
+};
+
+/* ---------- the phone: lifted to your face, first person, click the screen ---------- */
+const Phone = {
+  open: false, app: 'home', talks: [],
+  toggle(on) {
+    this.open = on == null ? !this.open : on;
+    $('phone').classList.toggle('hide', !this.open);
+    Net.send({ t: 'phone', on: this.open ? 1 : 0 });
+    if (this.open) { this.app = 'home'; this.render(); Input.unlock(); } else Input.lock();
+    UI.hint();
+  },
+  go(app) { this.app = app; this.render(); },
+  render() {
+    const B = $('phBody'); $('phTime').textContent = clockText(Game.hour);
+    const head = t => `<div class="phHead"><span class="phBack" data-go="home">‹ Home</span><b>${t}</b></div>`;
+    if (this.app === 'home') {
+      const day = Math.floor(Game.hour / 24) + 1;
+      B.innerHTML = `<div id="phHome"><div class="big">${clockText(Game.hour)}</div><div class="date">Day ${day} · ${UI.esc(whereAm(Game.view.x, Game.view.z))}</div>
+        <div class="apps">
+          <div class="app" data-go="money"><i style="background:#27ae60">$</i>Money</div>
+          <div class="app" data-go="work"><i style="background:#d63c2f">🌭</i>Work</div>
+          <div class="app" data-go="map"><i style="background:#2e86c1">⌖</i>Map</div>
+          <div class="app" data-go="talks"><i style="background:#8e44ad">💬</i>Talks</div>
+        </div></div>`;
+    } else if (this.app === 'money') {
+      B.innerHTML = head('Money') + `<div class="card"><div class="lbl">Cash on you</div><div class="amt">${fmt$(Money.cash)}</div></div>
+        <div class="card"><div class="lbl">City Bank balance</div><div class="amt">${fmt$(Money.bank)}</div></div>
+        <div class="card"><div class="lbl">Recent</div>${Money.tx.length ? Money.tx.slice(0, 10).map(t => `<div class="tx"><span>${UI.esc(t.what)}</span><span class="${t.amt >= 0 ? 'p' : 'm'}">${t.amt >= 0 ? '+' : ''}${fmt$(t.amt)}</span></div>`).join('') : '<div class="tx">Nothing yet.</div>'}</div>
+        <div style="font-size:12px;opacity:.8">Cash machines are on shop walls. The map shows them as $.</div>`;
+    } else if (this.app === 'work') {
+      const sh = Work.on, C = CityView.city, v = Game.view;
+      const carts = C.stands.map(s => [Math.hypot(s.x - v.x, s.z - v.z), s]).sort((a, b) => a[0] - b[0]);
+      B.innerHTML = head('Work') + (sh ? `<div class="card"><div class="lbl">On shift · ${UI.esc(sh.stand)}</div><div class="amt">${fmt$(Net.status[6] > 0 ? Net.status[6] : 0)}</div><div style="font-size:12px">wages so far, paid to your bank when you finish · tips ${fmt$(Work.tips)} in cash · ${Work.sales} sold</div></div><div style="font-size:12px;opacity:.85">Press E at the cart to finish your shift.</div>`
+        : `<div class="card"><div class="lbl">Hot dog vendor</div><div style="font-size:20px;font-weight:700">$${Money.wage}/hour + tips</div><div style="font-size:12px;margin-top:4px">Walk up to a cart and press E to start a shift. Customers come to you; you keep the tips.</div></div>`)
+        + `<div class="card"><div class="lbl">Carts</div>${carts.map(([d, s]) => `<div class="tx"><span>${UI.esc(s.name)}</span><span>${Math.round(d)} m</span></div>`).join('')}</div>`;
+    } else if (this.app === 'map') {
+      B.innerHTML = head('Map') + `<canvas id="phMap" width="540" height="540"></canvas><div style="font-size:12px;margin-top:8px;opacity:.9">▲ you · <span style="color:#ffd04a">●</span> friends · <b style="color:#27ae60">$</b> cash machine · <b style="color:#d63c2f">H</b> hot dog cart</div>`;
+      this.drawMap();
+    } else if (this.app === 'talks') {
+      B.innerHTML = head('Talks') + (this.talks.length ? this.talks.slice().reverse().map((t, i) => `<div class="card" data-log="${this.talks.length - 1 - i}" style="cursor:pointer"><b>${UI.esc(t.name)}</b><div style="font-size:12px;opacity:.85">${UI.esc(t.job)}${t.place ? ' at ' + UI.esc(t.place) : ''}</div><div style="font-size:12px;margin-top:4px;opacity:.9">“${UI.esc((t.lines[t.lines.length - 1] || {}).text || '')}”</div></div>`).join('') : '<div class="card">Walk up to someone and press E to talk.</div>');
+    } else if (this.app.startsWith('log')) {
+      const t = this.talks[+this.app.slice(3)];
+      B.innerHTML = `<div class="phHead"><span class="phBack" data-go="talks">‹ Talks</span><b>${UI.esc(t.name)}</b></div>` + t.lines.map(l => `<div class="card" style="padding:8px 12px;${l.me ? 'background:rgba(22,163,184,.5);margin-left:30px' : 'margin-right:30px'}">${UI.esc(l.text)}</div>`).join('');
+    }
+  },
+  drawMap() {
+    const cv = $('phMap'); if (!cv) return; const x = cv.getContext('2d'), C = CityView.city, H = CITY.HALF, k = cv.width / (2 * H + 8), X = v => (v + H + 4) * k;
+    x.fillStyle = '#4aa8c4'; x.fillRect(0, 0, cv.width, cv.height);
+    x.fillStyle = '#5b5f68'; x.fillRect(X(-H), X(-H), 2 * H * k, 2 * H * k);
+    const col = { row: '#d7c9b8', shops: '#e7b9a6', tower: '#b9c7d7', lot: '#9aa0a8', park: '#8cc463' };
+    for (const b of C.blocks) { x.fillStyle = col[b.kind] || '#ccc'; x.fillRect(X(b.x0), X(b.z0), CITY.BLOCK * k, CITY.BLOCK * k); }
+    x.fillStyle = '#fff'; x.font = 'bold 13px system-ui'; x.textAlign = 'center';
+    ['1st', '2nd', '3rd', '4th', '5th', '6th'].forEach((n, i) => { x.save(); x.translate(X(CITY.streetC(i)), X(-H) + 40); x.rotate(-Math.PI / 2); x.fillText(n + ' Ave', 0, 4); x.restore(); });
+    ['Harbor', 'Elm', 'Oak', 'Maple', 'Cedar', 'Bay'].forEach((n, i) => x.fillText(n + ' St', X(-H) + 46, X(CITY.streetC(i)) + 5));
+    x.font = 'bold 16px system-ui';
+    for (const a of C.atms) { x.fillStyle = '#1e8449'; x.fillText('$', X(a.x), X(a.z) + 5); }
+    for (const s of C.stands) { x.fillStyle = '#d63c2f'; x.fillText('H', X(s.x), X(s.z) + 6); }
+    for (const [, o] of Net.others) { const st = o.st; if (st.x == null) continue; x.fillStyle = '#ffd04a'; x.beginPath(); x.arc(X(st.x), X(st.z), 6, 0, 7); x.fill(); }
+    const v = Game.view, yaw = Game.me ? Game.me.yaw : 0;
+    x.save(); x.translate(X(v.x), X(v.z)); x.rotate(-yaw + Math.PI); x.fillStyle = '#fff'; x.strokeStyle = '#1d2733'; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(0, -11); x.lineTo(8, 9); x.lineTo(0, 4); x.lineTo(-8, 9); x.closePath(); x.fill(); x.stroke(); x.restore();
+  },
+  init() {
+    $('phBody').addEventListener('click', e => {
+      const g = e.target.closest('[data-go]'); if (g) return this.go(g.dataset.go);
+      const l = e.target.closest('[data-log]'); if (l) return this.go('log' + l.dataset.log);
+    });
+    setInterval(() => { if (this.open && (this.app === 'map' || this.app === 'home' || this.app === 'work')) this.render(); }, 1000);
+  }
+};
+
+/* ---------- talking to a citizen ---------- */
+const TalkUI = {
+  open: false, id: 0, log: null,
+  start(m) {
+    this.open = true; this.id = m.id;
+    $('talkName').textContent = m.name; $('talkJob').textContent = m.job + (m.place && !/^(retired|student|between jobs|driver)$/.test(m.job) ? ' at ' + m.place : '');
+    $('talkNote').textContent = m.ai ? '' : 'Simple replies. To have real conversations, set up a model in the launcher (Conversation settings).';
+    const L = $('talkLog'); L.innerHTML = '';
+    for (const h of m.history || []) this.add(h.content, h.role === 'user', true);
+    this.log = Phone.talks.find(t => t.id === m.id) || { id: m.id, name: m.name, job: m.job, place: m.place, lines: [] };
+    if (!Phone.talks.includes(this.log)) Phone.talks.push(this.log);
+    this.add(m.line, false);
+    $('talk').classList.remove('hide'); Input.unlock(); setTimeout(() => $('talkIn').focus(), 30);
+  },
+  add(text, me, old) {
+    const d = document.createElement('div'); d.className = 'm ' + (me ? 'me' : 'them') + (old ? ' old' : ''); d.textContent = text;
+    const L = $('talkLog'); const t = L.querySelector('.typing'); if (t) t.remove(); L.appendChild(d); L.scrollTop = L.scrollHeight;
+    if (!old && this.log) { this.log.lines.push({ text, me }); if (this.log.lines.length > 40) this.log.lines.shift(); }
+  },
+  typing() { const d = document.createElement('div'); d.className = 'typing'; d.textContent = `${$('talkName').textContent.split(' ')[0]} is thinking…`; $('talkLog').appendChild(d); $('talkLog').scrollTop = 1e9; },
+  send() {
+    const v = $('talkIn').value.trim(); if (!v) return;
+    $('talkIn').value = ''; this.add(v, true); this.typing(); Net.send({ t: 'say', text: v });
+  },
+  end(text) {
+    if (!this.open) return; this.open = false; this.id = 0;
+    $('talk').classList.add('hide'); $('talkIn').blur();
+    if (text) UI.say(UI.esc(text), true);
+    if (!Phone.open && !ATMUI.open) Input.lock();
+  },
+  init() {
+    $('talkIn').addEventListener('keydown', e => {
+      if (e.key === 'Enter') this.send();
+      else if (e.key === 'Escape') Net.send({ t: 'bye' });
+      e.stopPropagation();
+    });
+    $('talkBye').onclick = () => Net.send({ t: 'bye' });
+  }
+};
+
+/* ---------- cash machine ---------- */
+const ATMUI = {
+  open: false,
+  show() { this.open = true; this.fill(); $('atmMsg').textContent = 'Welcome. Choose an amount.'; $('atm').classList.remove('hide'); Input.unlock(); },
+  fill() { $('atmCash').textContent = fmt$(Money.cash); $('atmBank').textContent = fmt$(Money.bank); },
+  close() { this.open = false; $('atm').classList.add('hide'); if (!Phone.open && !TalkUI.open) Input.lock(); },
+  init() {
+    for (const b of document.querySelectorAll('#atm [data-w]')) b.onclick = () => Net.send({ t: 'atm', op: 'wd', amt: +b.dataset.w });
+    $('atmDep').onclick = () => Net.send({ t: 'atm', op: 'dep', amt: +$('atmAmt').value });
+    $('atmWd').onclick = () => Net.send({ t: 'atm', op: 'wd', amt: +$('atmAmt').value });
+    $('atmAll').onclick = () => Net.send({ t: 'atm', op: 'dep', amt: Money.cash });
+    $('atmClose').onclick = () => this.close();
+    $('atmAmt').addEventListener('keydown', e => { if (e.key === 'Escape') this.close(); e.stopPropagation(); });
+  }
+};
+
+/* ---------- work ---------- */
+const Work = {
+  on: null, tips: 0, sales: 0,
+  set(m) {
+    if (m.on) { this.on = { stand: m.stand }; this.tips = 0; this.sales = 0; UI.say(`You opened <b>${UI.esc(m.stand)}</b>. Customers will come to you. Press E at the cart to finish.`, true); }
+    else { this.on = null; UI.say(`${UI.esc(m.text || 'Shift over.')} Wages ${fmt$(m.pay || 0)} paid to your bank, ${fmt$(m.tips || 0)} in tips, ${m.sales || 0} hot dogs sold.`, true); }
+    this.hud();
+  },
+  hud() {
+    const h = $('shiftHud'); h.classList.toggle('hide', !this.on);
+    if (this.on) h.innerHTML = `On shift at ${UI.esc(this.on.stand)}<small>wages ${fmt$(Math.max(0, Net.status[6] || 0))} · tips ${fmt$(this.tips)} · ${this.sales} sold · E to finish</small>`;
+  }
+};
+
+/* ---------- what E does here ---------- */
+function interaction(v) {
+  if (Net.veh || (Net.status[1] & 2)) return null;
+  if (Work.on) return { label: 'Finish your shift', act: () => Net.send({ t: 'work' }) };
+  const C = CityView.city;
+  for (const s of C.stands) if (Math.hypot(s.x - v.x, s.z - v.z) < 2.8) return { label: `Work a shift at ${s.name} ($${Money.wage}/h + tips)`, act: () => Net.send({ t: 'work' }) };
+  for (const a of C.atms) if (Math.hypot(a.x - v.x, a.z - v.z) < 2.2) return { label: 'Use the cash machine', act: () => ATMUI.show() };
+  const n = Crowd.nearest(v, Game.me ? Game.me.yaw : 0);
+  if (n && n.st && !n.st.down && !n.st.flee && !n.st.guard && Math.hypot(n.st.x - v.x, n.st.z - v.z) < 2.8) {
+    const id = [...Net.ents].find(([, o]) => o === n)[0];
+    return { label: `Talk to ${n.info.name.split(' ')[0]}`, act: () => Net.send({ t: 'talk', id }) };
+  }
+  return null;
+}
 
 </script>
 </body>

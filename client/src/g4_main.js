@@ -9,15 +9,22 @@ const Game = {
     Input.init(GFX.renderer.domElement);
     CityView.build(1);
     Cam.init(CityView.world); Net.world = CityView.world; Person.world = CityView.world;
-    UI.init();
+    UI.init(); Phone.init(); TalkUI.init(); ATMUI.init();
     this.spot = CITY.spawn(CityView.city, () => 0.4);
     this.preview(UI.look);
     Sky.apply(this.hour);
-    GFX.renderer.domElement.addEventListener('click', () => { if (this.mode === 'play' && !UI.menuOpen) Input.lock(); });
-    Input.onLock = locked => { UI.hint(); if (!locked && this.mode === 'play' && !UI.menuOpen && document.activeElement !== $('chatIn')) UI.menu(true); };
+    const busy = () => Phone.open || TalkUI.open || ATMUI.open;
+    GFX.renderer.domElement.addEventListener('click', () => { if (this.mode === 'play' && !UI.menuOpen && !busy()) Input.lock(); });
+    Input.onLock = locked => { UI.hint(); if (!locked && this.mode === 'play' && !UI.menuOpen && !busy() && document.activeElement !== $('chatIn')) UI.menu(true); };
     Input.onKey = e => {
       if (this.mode !== 'play') return false;
-      if (e.code === 'Escape') { if (performance.now() - (UI.menuAt || 0) < 400) return true; if (UI.menuOpen) UI.resume(); else UI.menu(true); return true; }
+      if (e.code === 'Escape') {
+        if (TalkUI.open) { Net.send({ t: 'bye' }); return true; }
+        if (ATMUI.open) { ATMUI.close(); return true; }
+        if (Phone.open) { Phone.toggle(false); return true; }
+        if (performance.now() - (UI.menuAt || 0) < 400) return true; if (UI.menuOpen) UI.resume(); else UI.menu(true); return true;
+      }
+      if (e.code === 'KeyP' && !UI.menuOpen && !TalkUI.open && !ATMUI.open && !Net.veh) { Phone.toggle(); return true; }
       if (UI.menuOpen) return true;
       if (e.code === 'Enter') { UI.chatOpen(); return true; }
       if (e.code === 'KeyH') { $('keys').classList.toggle('hide'); return true; }
@@ -46,6 +53,7 @@ const Game = {
         this.me = new Person(m.me.look); GFX.scene.add(this.me.root);
         for (const p of m.players) this.addPerson(p);
         Cam.yaw = m.at[3]; Cam.pitch = 0.3; Cam.want = Cam.dist = 6;
+        Money.set(m); Money.wage = m.wage || 16; this.ai = m.ai;
         this.mode = 'play'; UI.playing();
         UI.say(`Welcome to the city, <b>${UI.esc(m.me.name)}</b>. Click to look around; F gets you into a car.`, true);
       },
@@ -58,6 +66,14 @@ const Game = {
       npcIn: id => Crowd.add(id), npcOut: id => Crowd.remove(id),
       carIn: id => CarViews.add(id), carOut: id => CarViews.remove(id),
       pk: m => CityView.hideParked(m.i),
+      talk: m => { if (Phone.open) Phone.toggle(false); TalkUI.start(m); },
+      talkLine: m => TalkUI.add(m.text, false),
+      talkEnd: m => TalkUI.end(m.text),
+      bubble: m => { const p = this.who(m.id); if (p) p.say(m.text); },
+      money: m => { Money.set(m); if (m.note && m.amt) Money.toast(`${m.amt > 0 ? '+' : '-'}$${Math.abs(m.amt).toFixed(2)} ${/^Tip/.test(m.note) ? 'tip' : /Wages/.test(m.note) ? 'wages' : ''}`, m.amt < 0); if (ATMUI.open) ATMUI.fill(); },
+      atmMsg: m => { $('atmMsg').textContent = m.text; },
+      shift: m => Work.set(m),
+      sale: m => { if (m.by === Net.id) { Work.sales++; Work.tips += m.tip || 0; Work.hud(); } const n = this.who(m.id); if (n) n.say(m.tip ? pick2(['Thanks!', 'Keep the change.', 'Smells great!', 'Perfect, thanks.']) : pick2(['Thanks.', 'Cheers.'])); },
       pu: m => { if (m.id === Net.id) return; const p = this.who(m.id); if (p) p.punch(m.side); },
       hit: m => { const p = this.who(m.id); if (p) p.flinch(); if (m.id === Net.id) this.shake = Math.max(this.shake, 0.25); },
       // knocked over: the body goes limp with the blow's direction and force
@@ -114,7 +130,8 @@ const Game = {
     inp.mx = inp.mz = inp.th = inp.st = 0; inp.hb = false; inp.face = null;
     if (free) {
       Cam.input(Input.dx, Input.dy, Input.wheel);
-      if (Input.pressed('KeyF')) Net.send({ t: 'use' });
+      if (Input.pressed('KeyF') && !Work.on) { if (Phone.open) Phone.toggle(false); Net.send({ t: 'use' }); }
+      if (Input.pressed('KeyE') && !ATMUI.open && !TalkUI.open) { const a = interaction(this.view); if (a) { if (Phone.open) Phone.toggle(false); a.act(); } }
       if (mode === 'foot') {
         const f = (Input.held('KeyW', 'ArrowUp') ? 1 : 0) - (Input.held('KeyS', 'ArrowDown') ? 1 : 0);
         const r = (Input.held('KeyD', 'ArrowRight') ? 1 : 0) - (Input.held('KeyA', 'ArrowLeft') ? 1 : 0);
@@ -124,7 +141,7 @@ const Game = {
         if (Input.pressed('KeyC')) this.walk = !this.walk;
         if (Input.pressed('Space')) inp.jump = true;
         // a click throws a punch and puts your fists up; they come down after four quiet seconds
-        if (Input.clicks && !(Net.status[1] & 2) && now >= (this.punchAt || 0)) { this.punchAt = now + 0.4; Net.send({ t: 'punch' }); this.fightUntil = now + 4; if (this.me) this.me.punch((this.side = this.side ? 0 : 1)); }
+        if (Input.clicks && !(Net.status[1] & 10) && !Phone.open && now >= (this.punchAt || 0)) { this.punchAt = now + 0.4; Net.send({ t: 'punch' }); this.fightUntil = now + 4; if (this.me) this.me.punch((this.side = this.side ? 0 : 1)); }
         if (now < this.fightUntil) inp.face = Cam.yaw;
       } else if (mode === 'drive') {
         inp.th = (Input.held('KeyW', 'ArrowUp') ? 1 : 0) - (Input.held('KeyS', 'ArrowDown') ? 1 : 0);
@@ -143,7 +160,7 @@ const Game = {
     // driving: brake lights when braking
     this.view.braking = mode === 'drive' && (inp.hb || (inp.th < 0 && (v.vx * Math.sin(v.yaw) + v.vz * Math.cos(v.yaw)) > 0.5));
     if (this.me) {
-      if (!(car && this.sit(this.me, Net.veh, Net.seat, dt))) { this.sit(this.me, 0); this.me.update(dt, Object.assign({}, v, { guard: fighting || (Net.status[1] & 1), down: Net.status[1] & 2 })); }
+      if (!(car && this.sit(this.me, Net.veh, Net.seat, dt))) { this.sit(this.me, 0); this.me.update(dt, Object.assign({}, v, { guard: fighting || (Net.status[1] & 1), down: Net.status[1] & 2, phone: Phone.open, serve: !!Work.on })); }
     }
     // other players, on foot or in their seats
     for (const [id, o] of Net.others) {
@@ -157,11 +174,14 @@ const Game = {
     Crowd.update(dt, camAt);
     if (!frozen) {
       if (car) { Cam.chase(dt, car.yaw, car.sp || 0); Cam.update(dt, car, 1.35); }
+      else if (Phone.open) Cam.firstPerson(v, this.me);
       else Cam.update(dt, v, 1.42 * h);
+      if (this.me && !car) this.me.root.visible = !Phone.open;
       if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 1.5); const k = this.shake * 0.15; GFX.camera.position.x += (Math.random() - 0.5) * k; GFX.camera.position.y += (Math.random() - 0.5) * k; }
       GFX.follow(camAt);
     }
     if ((this.hudT -= dt) <= 0) { this.hudT = 0.2; UI.hudTick(camAt, car); }
   }
 };
+const pick2 = a => a[Math.floor(Math.random() * a.length)];
 addEventListener('load', () => Game.boot());

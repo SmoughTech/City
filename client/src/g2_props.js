@@ -94,6 +94,32 @@ function propMesh(mb, gl, wire, p) {
       wire.pop();
       break;
     }
+    case 'hotdog': {
+      // a steel cart on two wheels with a striped umbrella; the vendor stands behind it (local -z)
+      const steel = 0xc9ccd1;
+      mb.span(-0.9, 0.35, -0.5, 0.9, 1.0, 0.5, steel, '');
+      mb.span(-0.92, 0.98, -0.52, 0.92, 1.04, 0.52, 0xe8eaee, '');
+      mb.box(0, 0.45, 0.505, 1.5, 0.42, 0.01, 0xd63c2f, 'bn');                                    // red front panel
+      mb.box(0, 0.5, 0.515, 1.1, 0.3, 0.01, 0xf4d03f, 'bn');                                      // yellow sign
+      mb.box(-0.35, 1.04, 0, 0.5, 0.1, 0.4, 0x8a8d92); mb.box(0.35, 1.04, -0.05, 0.42, 0.14, 0.32, 0x6b6e74); // grill and steam tray
+      for (let i = 0; i < 4; i++) mb.box(-0.5 + i * 0.1, 1.14, 0.05, 0.05, 0.04, 0.16, 0xc0703a);  // sausages
+      mb.box(0.75, 1.04, 0.25, 0.12, 0.2, 0.12, 0xd63c2f); mb.box(0.6, 1.04, 0.25, 0.12, 0.2, 0.12, 0xf1c40f); // ketchup, mustard
+      for (const sx of [-1, 1]) { mb.push().at(sx * 0.95, 0.3, 0, 0, 0, Math.PI / 2); mb.prism(0, -0.04, 0, 0.3, 0.3, 0.08, 10, 0x2b2d31); mb.pop(); }
+      mb.box(0, 0.05, 0.45, 0.06, 0.3, 0.06, 0x6b6e74);
+      mb.prism(0.0, 1.04, 0, 0.03, 0.03, 1.4, 6, 0xd8d8d8);
+      // umbrella: alternating red and white panels
+      for (let i = 0; i < 10; i++) { const a0 = i / 10 * Math.PI * 2, a1 = (i + 1) / 10 * Math.PI * 2, r = 1.25; mb.tri([0, 2.75, 0], [Math.sin(a1) * r, 2.35, Math.cos(a1) * r], [Math.sin(a0) * r, 2.35, Math.cos(a0) * r], i % 2 ? 0xf7f3ea : 0xd63c2f); mb.tri([0, 2.74, 0], [Math.sin(a0) * r, 2.34, Math.cos(a0) * r], [Math.sin(a1) * r, 2.34, Math.cos(a1) * r], 0x8a2a22); }
+      break;
+    }
+    case 'atm': {
+      // a cash machine set into the wall, facing the pavement (local +z)
+      mb.span(-0.38, 0, -0.25, 0.38, 1.85, 0.12, 0x3d4a5a, 'b');
+      mb.span(-0.42, 1.85, -0.25, 0.42, 2.0, 0.2, 0x2e86c1, 'b');                                  // lit header
+      mb.box(0, 1.2, 0.13, 0.42, 0.3, 0.01, 0x7fd0f0, 'bn');                                       // screen
+      mb.push().at(0, 0.9, 0.12, 0, -0.5); mb.box(0, 0, 0.05, 0.4, 0.03, 0.18, 0x2b2d31); mb.pop(); // keypad shelf
+      mb.box(0.12, 1.05, 0.135, 0.12, 0.02, 0.01, 0x111111, 'bn'); mb.box(0, 0.62, 0.135, 0.3, 0.03, 0.01, 0x111111, 'bn'); // card and cash slots
+      break;
+    }
     case 'fountain': {
       const st = 0xd0cabf;
       mb.prism(0, 0, 0, 2.7, 2.7, 0.65, 8, st, shade(st, 0.9));

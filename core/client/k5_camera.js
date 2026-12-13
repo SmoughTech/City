@@ -41,6 +41,12 @@ const Cam = {
     this.pos.set(px, py, pz);
     const c = GFX.camera; c.position.copy(this.pos); c.lookAt(this.target);
   },
+  // first person, from the eyes (looking at the phone): the body is hidden, the view keeps the camera's heading
+  firstPerson(at, person) {
+    const S = person ? person.S || 1 : 1, eye = at.y + 1.62 * S, [fx, fz] = this.fwd();
+    const c = GFX.camera; c.position.set(at.x + fx * 0.12, eye, at.z + fz * 0.12);
+    c.lookAt(at.x + fx * 5, eye - 0.35, at.z + fz * 5);
+  },
   // an orbit for showing a character (the creator screen)
   showcase(dt, at, t) {
     const a = t * 0.25 + 0.4, d = 3.4;

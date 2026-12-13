@@ -98,7 +98,7 @@ const Net = {
     if (e.lengthSq() > 25) { this.err.set(0, 0, 0); this.errYaw = 0; } else { this.err.add(e); let dy = yaw0 - s.yaw; this.errYaw += Math.atan2(Math.sin(dy), Math.cos(dy)); }
   },
   // the server ignores walking while you are knocked down, and turns you to face your aim in a fight
-  footInput(inp) { return this.status[1] & 2 ? { mx: 0, mz: 0, gait: 1 } : inp; },
+  footInput(inp) { return this.status[1] & 10 ? { mx: 0, mz: 0, gait: 1 } : inp; },
   // called every frame with the current input; runs the fixed 30 Hz steps
   tick(dt, input) {
     if (!this.me) return;
@@ -137,7 +137,7 @@ const Net = {
     const [A, B, k] = this.bracket(b);
     let dy = B[4] - A[4]; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     st.x = lerp(A[1], B[1], k); st.y = lerp(A[2], B[2], k); st.z = lerp(A[3], B[3], k); st.yaw = A[4] + dy * Math.min(1, k);
-    st.vx = B[5]; st.vz = B[6]; st.g = B[7]; st.guard = B[8] & 1; st.down = B[8] & 2; st.veh = B[9]; st.seat = B[10];
+    st.vx = B[5]; st.vz = B[6]; st.g = B[7]; st.guard = B[8] & 1; st.down = B[8] & 2; st.phone = B[8] & 4; st.serve = B[8] & 8; st.veh = B[9]; st.seat = B[10];
     return st;
   },
   sampleNpc(o) {
@@ -146,7 +146,7 @@ const Net = {
     let dy = B[3] - A[3]; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     st.x = lerp(A[1], B[1], k); st.z = lerp(A[2], B[2], k); st.yaw = A[3] + dy * Math.min(1, k);
     const sp = B[5]; st.vx = Math.sin(st.yaw) * sp; st.vz = Math.cos(st.yaw) * sp; st.g = 1;
-    st.down = B[4] & 4; st.guard = B[4] & 8; st.flee = B[4] & 32; st.doing = B[6];
+    st.down = B[4] & 4; st.guard = B[4] & 8; st.flee = B[4] & 32; st.phone = B[4] & 64; st.talking = B[4] & 128; st.doing = B[6];
     return st;
   },
   sampleCar(o, latest) {

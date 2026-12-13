@@ -23,12 +23,15 @@ server/life.js                citizens: homes, jobs, schedules, pavement routes 
 server/traffic.js             traffic: lanes, junctions, signals, following distance
 server/vehicles.js            parked / driven / loose cars, getting in and out, crashes, people in the way
 server/combat.js              punches, knockdowns, citizens fleeing or fighting back
+server/economy.js             cash and bank, cash machines, hot dog shifts and customers
+server/talk.js                conversations with citizens: persona, memory, model call (Anthropic or OpenAI-compatible), built-in replies
 client/head.html              page styles and screens
 client/src/g1_city.js         streets and buildings
 client/src/g2_props.js        street furniture and cars
 client/src/g3_ui.js           character creator, HUD, chat, pause menu
 client/src/g4_main.js         start-up, input and the frame loop
 client/src/g5_world.js        day and night, citizens and cars on screen
+client/src/g6_phone.js        phone apps, conversation panel, cash machine, work HUD, what E does
 game/index.html               built client (run `bash client/build.sh`; don't edit by hand)
 launcher/index.html           launcher screen; LOCAL_NOTES holds the patch notes
 main.js, preload.js           desktop shell: launcher, game window, auto-updates
@@ -60,6 +63,21 @@ sudo city-update
 ```
 
 Open TCP port 7778 if the machine has a firewall. After that, `city-update` pulls the latest version and restarts the City server. Players join with `ws://<server address>:7778`.
+
+### Conversations with citizens
+
+Host & Play: the launcher's **Conversation settings** choose what answers (Claude with an Anthropic API key, or a model on your own
+computer through Ollama or LM Studio). The key stays on the host computer, encrypted, and is never sent to players.
+
+Dedicated server: create `/etc/city-ai.env` with either
+
+```
+CITY_AI_PROVIDER=anthropic
+CITY_AI_KEY=sk-ant-...
+```
+
+or, for a local model, `CITY_AI_PROVIDER=openai` and `CITY_AI_URL=http://<host>:11434` (plus `CITY_AI_MODEL=llama3.2`), then run `city-update`.
+Without either, citizens use built-in replies.
 
 To run a server locally for testing: `npm install`, then `npm run server` (listens on 7778, saves to `server/data/world.json`).
 

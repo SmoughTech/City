@@ -4,7 +4,7 @@
   const C = factory();
   if (typeof module === 'object' && module.exports) module.exports = C; else root.CITY = C;
 })(typeof self !== 'undefined' ? self : this, function () {
-  const PROTOCOL = 3;
+  const PROTOCOL = 4;
 
   /* ---------- grid ---------- */
   const ROAD = 12;          // kerb to kerb: two driving lanes and a parking lane each side
@@ -75,6 +75,7 @@
     streets(C, R);
     for (const bd of C.buildings) addBox(C, bd.x0, bd.z0, bd.x1, bd.z1, 0, bd.h + 1, 'bld');
     places(C, R);
+    extras(C, CITY_RNG(seed * 104729 + 11));
     return C;
   }
 
@@ -270,7 +271,7 @@
   }
 
   // props with their blocking boxes (radius or half sizes along the prop's own axes)
-  const PROP_BOX = { lamp: [0.15, 0.15, 5], light: [0.15, 0.15, 4], tree: [0.25, 0.25, 4], hydrant: [0.22, 0.22, 0.75], bin: [0.3, 0.3, 0.95], bench: [0.9, 0.3, 0.5], dumpster: [1.0, 0.65, 1.3], planter: [0.7, 0.7, 0.6], hoop: [0.3, 0.3, 3.4], fountain: [2.6, 2.6, 0.7] };
+  const PROP_BOX = { hotdog: [0.95, 0.55, 1.0], atm: [0.4, 0.3, 1.9], lamp: [0.15, 0.15, 5], light: [0.15, 0.15, 4], tree: [0.25, 0.25, 4], hydrant: [0.22, 0.22, 0.75], bin: [0.3, 0.3, 0.95], bench: [0.9, 0.3, 0.5], dumpster: [1.0, 0.65, 1.3], planter: [0.7, 0.7, 0.6], hoop: [0.3, 0.3, 3.4], fountain: [2.6, 2.6, 0.7] };
   function prop(C, k, x, z, yaw, o) {
     const p = Object.assign({ k, x, z, yaw }, o);
     C.props.push(p);
@@ -317,6 +318,43 @@
       b.street = street;
     }
   }
+
+  /* ---------- hot dog stands and cash machines ----------
+     placed after everything else with their own random numbers, so adding them left the rest of the city as it was */
+  const WORK = { hotdog: { wage: 16, price: 4, title: 'Hot dog vendor' } };
+  function extras(C, R) {
+    C.stands = []; C.atms = [];
+    const clear = (x, z, hx, hz) => !C.boxes.some(b => !b.off && b.x1 > x - hx && b.x0 < x + hx && b.z1 > z - hz && b.z0 < z + hz);
+    // a cart in each park (off the path, facing the pavement) and in each tower plaza
+    for (const b of C.blocks) {
+      if (b.kind !== 'park' && b.kind !== 'tower') continue;
+      const lx0 = b.x0 + WALK, lz0 = b.z0 + WALK, cx = (b.x0 + b.x1) / 2;
+      const tries = b.kind === 'park' ? [[cx - 4.5, lz0 + 3.5], [cx - 7, lz0 + 5], [cx + 4.5, lz0 + 40], [cx - 10, lz0 + 3.5]] : [[lx0 + 8.5, lz0 + 6], [lx0 + 17, lz0 + 6], [lx0 + 8.5, lz0 + 14], [lx0 + 40, lz0 + 6]];
+      for (const [x, z] of tries) {
+        if (!clear(x, z, 1.6, 2.6)) continue;
+        const st = { id: C.stands.length, x, z, yaw: Math.PI, kind: 'hotdog', name: b.kind === 'park' ? (b.court ? 'Central Park Dogs' : 'Fountain Franks') : ['Plaza Dogs', 'Tower Top Dogs', 'Lunch Cart'][C.stands.filter(s => / Dogs$| Cart$/.test(s.name) && !/Park|Fountain/.test(s.name)).length % 3] };
+        C.stands.push(st);
+        prop(C, 'hotdog', x, z, Math.PI, { stand: st.id });
+        break;
+      }
+    }
+    // cash machines on shop walls, spread round the city: one per block that has a shop front, up to a dozen
+    const seen = new Set();
+    for (const b of C.buildings) {
+      if (b.shop !== 1 || b.kind === 'diner' || b.kind === 'booth' || C.atms.length >= 12) continue;
+      const bk = Math.floor((b.x0 + CITY_HALF()) / PITCH) * 16 + Math.floor((b.z0 + CITY_HALF()) / PITCH);
+      if (seen.has(bk) || R.chance(0.35)) continue;
+      const f = b.front, [dx, dz] = b.door, along = f === 'n' || f === 's';
+      const off = Math.min(1.6, ((along ? b.x1 - b.x0 : b.z1 - b.z0) / 2) - 0.6);
+      const x = along ? dx + off : (f === 'w' ? b.x0 - 0.25 : b.x1 + 0.25), z = along ? (f === 'n' ? b.z0 - 0.25 : b.z1 + 0.25) : dz + off;
+      const yaw = f === 'n' ? Math.PI : f === 's' ? 0 : f === 'w' ? -Math.PI / 2 : Math.PI / 2;
+      seen.add(bk);
+      C.atms.push({ id: C.atms.length, x, z, yaw });
+      prop(C, 'atm', x, z, yaw, {});
+    }
+  }
+  const CITY_HALF = () => HALF;
+  const CITY_RNG = s => rng(s);
 
   /* ---------- ground and walls ---------- */
   function inBlock(x, z) {
@@ -468,7 +506,7 @@
   return {
     PROTOCOL, ROAD, WALK, BLOCK, PITCH, NB, SIZE, HALF, CURB, GF, FH, streetC, blockX0,
     STYLES, AWNINGS, CAR_COLORS, CAR_TYPES, PROP_BOX, LOOK, CLOCK, LIGHTS, LIGHT_CYCLE, DIRS, LANE, JOBS, OFFICE_JOBS,
-    light, laneAt, junctionOK, corner,
+    light, laneAt, junctionOK, corner, WORK,
     rng, gen, world, inBlock, spawn, cleanLook, randomLook, cleanName
   };
 });

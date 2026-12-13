@@ -72,6 +72,34 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const up = await P.evaluate(id => { const p = Crowd.views.get(id); return p ? !p.rag : 'not drawn'; }, k.id);
     console.log('knocked', k.name, '-> ragdoll on screen:', limp, '| back up later:', up, '(server state', k.state + ')');
   }
+  // the phone: lift it, open each app
+  await P.evaluate(() => Input.hit.add('KeyF')); await sleep(800); // out of the carjacked car first
+  const ph = await P.evaluate(async () => { Input.onKey({ code: 'KeyP', preventDefault() {} }); const out = [Phone.open]; for (const a of ['money', 'work', 'map', 'talks']) { Phone.go(a); out.push(a + ':' + document.getElementById('phBody').textContent.slice(0, 50).replace(/\s+/g, ' ')); } Phone.toggle(false); return out; });
+  console.log('phone:', JSON.stringify(ph));
+  // talk to someone: walk up, press E, say hello
+  const tn = [...srv.life.out].find(n => n.state === 'walk' && Math.hypot(n.x - me().s.x, n.z - me().s.z) < 60) || [...srv.life.out].find(n => n.state === 'walk');
+  tn.state = 'idle'; tn.until = srv.clock.h + 1; me().s.x = tn.x; me().s.z = tn.z - 1.2; me().s.yaw = 0; await sleep(1500);
+  await P.evaluate(() => { Game.me.yaw = 0; });
+  console.log('E prompt:', await P.evaluate(() => document.getElementById('prompt').textContent));
+  await P.evaluate(() => Input.hit.add('KeyE')); await sleep(800);
+  await P.evaluate(() => { document.getElementById('talkIn').value = 'What do you do for work?'; TalkUI.send(); }); await sleep(800);
+  console.log('conversation:', await P.evaluate(() => [...document.querySelectorAll('#talkLog .m')].map(d => (d.classList.contains('me') ? 'me: ' : 'them: ') + d.textContent).join(' | ')));
+  await P.evaluate(() => Net.send({ t: 'bye' })); await sleep(500);
+  console.log('talk closed:', await P.evaluate(() => !TalkUI.open), 'citizen', tn.state);
+  // cash machine
+  const a = srv.city.atms.slice().sort((q, r) => Math.hypot(q.x - me().s.x, q.z - me().s.z) - Math.hypot(r.x - me().s.x, r.z - me().s.z))[0];
+  me().s.x = a.x + Math.sin(a.yaw) * 1.1; me().s.z = a.z + Math.cos(a.yaw) * 1.1; await sleep(1200);
+  await P.evaluate(() => Input.hit.add('KeyE')); await sleep(400);
+  await P.evaluate(() => document.querySelector('#atm [data-w="20"]').click()); await sleep(500);
+  console.log('cash machine:', await P.evaluate(() => [ATMUI.open, document.getElementById('atmMsg').textContent, Money.cash, Money.bank].join(' | ')));
+  await P.evaluate(() => ATMUI.close());
+  // work: go to a cart, start, wait for a sale
+  const st = srv.city.stands[1]; me().s.x = st.x - 1.5; me().s.z = st.z + 1; await sleep(1200);
+  console.log('at the cart:', await P.evaluate(() => document.getElementById('prompt').textContent));
+  await P.evaluate(() => Input.hit.add('KeyE')); await sleep(30000);
+  console.log('shift hud:', await P.evaluate(() => document.getElementById('shiftHud').textContent), '| serving pose', await P.evaluate(() => Game.me.pose.serve.toFixed(2)));
+  await P.evaluate(() => Input.hit.add('KeyE')); await sleep(600);
+  console.log('after shift: bank', await P.evaluate(() => Money.bank), '| log', await P.evaluate(() => [...document.querySelectorAll('#log div')].slice(-1).map(d => d.textContent).join('')));
   console.log('page errors', errs.length); [...new Set(errs)].slice(0, 5).forEach(e => console.log('  ', e));
   await b.close(); srv.stop(); process.exit(0);
 })();

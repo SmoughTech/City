@@ -1,5 +1,6 @@
 // City — desktop shell: launcher window, auto-updater, game window.
-const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, Menu, safeStorage } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const { autoUpdater } = require('electron-updater');
 const os = require('os');
@@ -20,13 +21,29 @@ function lanAddresses() {
   return out;
 }
 
+// conversation settings for the hosted city: which model answers for the citizens. The key is kept encrypted when the
+// system offers it (Windows does), never sent to the game window and only used by the server running in this app.
+const aiFile = () => path.join(app.getPath('userData'), 'ai.json');
+function aiLoad() {
+  try {
+    const o = JSON.parse(fs.readFileSync(aiFile(), 'utf8'));
+    if (o.keyEnc && safeStorage.isEncryptionAvailable()) o.key = safeStorage.decryptString(Buffer.from(o.keyEnc, 'base64'));
+    delete o.keyEnc; return o;
+  } catch (e) { return { provider: 'off' }; }
+}
+function aiSave(o) {
+  const out = { provider: o.provider || 'off', model: o.model || '', url: o.url || '' };
+  if (o.key) { if (safeStorage.isEncryptionAvailable()) out.keyEnc = safeStorage.encryptString(o.key).toString('base64'); else out.key = o.key; }
+  fs.mkdirSync(path.dirname(aiFile()), { recursive: true }); fs.writeFileSync(aiFile(), JSON.stringify(out));
+}
+
 // start the server once; try the next ports if 7778 is taken (for example by another copy of the server)
 function startHost() {
   if (host && host.ready) return Promise.resolve(host.info);
   const S = require('./server/server.js');
   const save = path.join(app.getPath('userData'), 'world.json');
   const tryPort = port => new Promise((resolve, reject) => {
-    const srv = S.start({ port, save, log: m => console.log('[city]', m), onListen: () => resolve(srv), onError: e => reject(Object.assign(e, { port })) });
+    const srv = S.start({ port, save, ai: aiLoad(), log: m => console.log('[city]', m), onListen: () => resolve(srv), onError: e => reject(Object.assign(e, { port })) });
   });
   const attempt = async () => {
     let last;
@@ -107,6 +124,22 @@ ipcMain.on('play', (e, q) => createGame({ server: String((q && q.server) || ''),
 ipcMain.handle('host', async () => {
   try { const info = host && host.pending && !host.ready ? await host.pending : await startHost(); return { ok: true, ...info }; }
   catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('ai-get', () => { const o = aiLoad(); return { provider: o.provider || 'off', model: o.model || '', url: o.url || '', hasKey: !!o.key }; });
+ipcMain.handle('ai-set', (e, o) => {
+  const cur = aiLoad(), next = { provider: o.provider, model: o.model, url: o.url, key: o.key || (o.provider === cur.provider ? cur.key : '') };
+  aiSave(next);
+  if (host && host.ready && host.srv.talk) host.srv.talk.setAI(next); // a city already running picks it up straight away
+  return { ok: true };
+});
+ipcMain.handle('ai-test', async (e, o) => {
+  try {
+    const { callAI } = require('./server/talk.js'), cur = aiLoad();
+    const cfg = { provider: o.provider, model: o.model, url: o.url, key: o.key || cur.key || '' };
+    if (cfg.provider === 'off') return { ok: true, text: 'Citizens will use simple built-in replies.' };
+    const text = await callAI(cfg, 'You are a friendly person on a city street. Answer in one short sentence.', [{ role: 'user', content: 'Hi! How is your day going?' }]);
+    return { ok: true, text };
+  } catch (err) { return { ok: false, text: String(err.message || err) }; }
 });
 ipcMain.handle('host-info', () => host && host.ready ? { ok: true, ...host.info } : { ok: false });
 ipcMain.on('check-updates', () => { if (app.isPackaged) autoUpdater.checkForUpdates().catch(() => {}); });

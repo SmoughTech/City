@@ -54,6 +54,7 @@ const Crowd = {
       st.y = W.ground(st.x, st.z, 1.2);
       const d = Math.hypot(st.x - cam.x, st.z - cam.z);
       p.setFar(d > 42);
+      st.serve = false;
       p.update(dt, st);
     }
   },

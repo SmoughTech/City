@@ -115,10 +115,13 @@ const UI = {
     // what F would do
     let prompt = '';
     if (Net.veh) prompt = Net.mode === 'drive' && Math.abs(car ? car.sp : 0) > 7 ? '' : 'Get out';
-    else if (!down) { const c = this.nearCar(view); if (c) prompt = c; }
-    show('prompt', !!prompt); if (prompt) $('prompt').innerHTML = `<b>F</b>${prompt}`;
+    else if (!down && !Work.on) { const c = this.nearCar(view); if (c) prompt = c; }
+    const act = TalkUI.open || ATMUI.open ? null : interaction(view);
+    const html = (prompt ? `<b>F</b>${prompt}` : '') + (prompt && act ? ' &nbsp;·&nbsp; ' : '') + (act ? `<b>E</b>${this.esc(act.label)}` : '');
+    show('prompt', !!html); if (html) $('prompt').innerHTML = html;
+    Work.hud();
     // the citizen in front of you
-    const n = Net.veh ? null : Crowd.nearest(view, Game.me ? Game.me.yaw : 0);
+    const n = Net.veh || TalkUI.open ? null : Crowd.nearest(view, Game.me ? Game.me.yaw : 0);
     show('npc', !!n);
     if (n) {
       const i = n.info, st = n.st, job = i.job ? (i.place && !/^(retired|student|between jobs|driver)$/.test(i.job) ? `${i.job} at ${i.place}` : i.job) : '';

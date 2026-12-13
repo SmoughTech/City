@@ -136,7 +136,10 @@ function Life(ctx) {
 
   function start(n, p) {
     n.plan = p; n.doing = p.doing;
-    n.path = route(n, n.x, n.z, p.to[0], p.to[1]); n.wp = 0;
+    // a few steps (shuffling up a queue): just walk there
+    if (p.kind === 'visit' && Math.hypot(p.to[0] - n.x, p.to[1] - n.z) < 12) n.path = [{ x: p.to[0], z: p.to[1] }];
+    else n.path = route(n, n.x, n.z, p.to[0], p.to[1]);
+    n.wp = 0;
     n.state = 'walk'; out.add(n);
   }
   function goOut(n) {
@@ -146,8 +149,9 @@ function Life(ctx) {
   }
   function arrive(n) {
     const p = n.plan, h = hour();
+    if (p.kind === 'visit') { n.vx = n.vz = 0; n.state = 'busy'; if (p.arrive) p.arrive(n); return; }
     if (p.kind === 'in') { n.state = 'in'; n.inside = p.b; n.until = until(h, p.stay * (0.8 + rand() * 0.4)); n.doing = p.doing; out.delete(n); n.vx = n.vz = 0; return; }
-    if (p.kind === 'idle') { n.state = 'idle'; n.until = until(h, p.stay); n.vx = n.vz = 0; n.yaw = rand() * 6.28; return; }
+    if (p.kind === 'idle') { n.state = 'idle'; n.until = until(h, p.stay); n.vx = n.vz = 0; n.yaw = rand() * 6.28; n.phone = rand() < 0.45; return; }
     start(n, plan(n));
   }
 
@@ -196,16 +200,17 @@ function Life(ctx) {
     for (const n of npcs) if (n.state === 'in' && h >= n.until) goOut(n);
     for (const n of out) {
       if (n.state === 'down') { n.vx *= 0.8; n.vz *= 0.8; n.x += n.vx * dt; n.z += n.vz * dt; if (t >= n.downUntil) { n.state = 'flee'; n.fleeUntil = t + 8; n.hp = 40; } continue; }
-      if (n.state === 'idle') { if (h >= n.until) start(n, plan(n)); continue; }
+      if (n.state === 'idle') { if (h >= n.until) { n.phone = false; start(n, plan(n)); } continue; }
+      if (n.state === 'busy') { n.vx = n.vz = 0; continue; }  // talking, buying: another part of the game is looking after them
       if (n.state === 'flee' || n.state === 'fight') { if (ctx.react) ctx.react(n, dt, t); continue; }
       if (n.state === 'wait') {
         const w = n.path[n.wp];
-        if (mayCross(n, w.cross, t)) n.state = 'walk'; else { n.vx = n.vz = 0; continue; }
+        if (mayCross(n, w.cross, t)) { n.state = 'walk'; n.phone = false; } else { n.vx = n.vz = 0; continue; }
       }
       const w = n.path[n.wp];
       if (!w) { arrive(n); continue; }
       if (w.cross && n.state === 'walk' && !n.crossing) {
-        if (!mayCross(n, w.cross, t)) { n.state = 'wait'; n.vx = n.vz = 0; const d0 = n.path[n.wp]; n.yaw = Math.atan2(d0.x - n.x, d0.z - n.z); continue; }
+        if (!mayCross(n, w.cross, t)) { n.state = 'wait'; n.vx = n.vz = 0; n.phone = rand() < 0.3; const d0 = n.path[n.wp]; n.yaw = Math.atan2(d0.x - n.x, d0.z - n.z); continue; }
         n.crossing = true;
       }
       let dx = w.x - n.x, dz = w.z - n.z; const d = Math.hypot(dx, dz);
@@ -230,7 +235,11 @@ function Life(ctx) {
   };
 
   // re-route someone from wherever they are now (after fleeing, being knocked over, getting out of a car)
-  S.resume = function (n) { n.crossing = false; start(n, plan(n)); };
+  S.resume = function (n) { n.crossing = false; n.phone = false; start(n, plan(n)); };
+  // send someone somewhere off their schedule (to a hot dog cart, say); arrive(n) is called when they get there
+  S.divert = function (n, x, z, doing, onArrive) { n.crossing = false; n.phone = false; start(n, { kind: 'visit', to: [x, z], doing, arrive: onArrive }); };
+  // hold someone where they are (talking to a player); they carry on with resume()
+  S.hold = function (n) { n.state = 'busy'; n.vx = n.vz = 0; n.phone = false; out.add(n); };
   // a passer-by without a home in the simulation, e.g. a driver pulled out of a car; walks off and goes home somewhere
   S.addStranger = function (look, x, z, name) {
     const home = homes[Math.floor(rand() * homes.length)];

@@ -45,6 +45,17 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 .notes pre{white-space:pre-wrap;font:13px/1.5 system-ui;margin:0;color:#3a4653}
 .foot{padding:12px 20px;border-top:1px solid var(--line);font-size:12px;color:var(--dim)}
 .ver{font-variant-numeric:tabular-nums}
+.foot{display:flex;justify-content:space-between;align-items:center}
+.foot a{color:var(--accent2);cursor:pointer;font-weight:600;text-decoration:none}
+#aiPanel{position:fixed;inset:0;background:rgba(10,20,30,.45);display:flex;align-items:center;justify-content:center;z-index:9}
+#aiPanel .box{background:#fff;border-radius:16px;padding:22px;width:470px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+#aiPanel h3{margin:0 0 4px;font-size:19px}
+#aiPanel p{margin:0 0 12px;color:var(--dim);font-size:13px}
+#aiPanel label{display:block;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);margin:12px 0 4px}
+#aiPanel input,#aiPanel select{width:100%;border:1px solid var(--line);font:14px system-ui;padding:9px 11px;border-radius:9px;outline:none}
+#aiPanel .row{display:flex;gap:8px;margin-top:16px;align-items:center}
+#aiPanel .msg{font-size:13px;color:var(--dim);min-height:18px;margin-top:10px;user-select:text}
+.hidden{display:none!important}
 </style>
 </head>
 <body>
@@ -73,13 +84,35 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
   <aside class="side">
     <h2>PATCH NOTES</h2>
     <div class="notes" id="notes"></div>
-    <div class="foot">Version <span class="ver" id="ver">—</span></div>
+    <div class="foot"><span>Version <span class="ver" id="ver">—</span></span><a id="aiOpen">Conversation settings</a></div>
   </aside>
 </div>
+<div id="aiPanel" class="hidden"><div class="box">
+  <h3>Talking to citizens</h3>
+  <p>Choose what answers when you talk to people in a city you host. Changes apply straight away.</p>
+  <label for="aiProv">Answers come from</label>
+  <select id="aiProv">
+    <option value="off">Simple built-in replies (free, no setup)</option>
+    <option value="anthropic">Claude, through an Anthropic API key (small cost per message)</option>
+    <option value="openai">A model on this computer: Ollama or LM Studio (free)</option>
+  </select>
+  <div id="aiKeyRow"><label for="aiKey">Anthropic API key</label><input id="aiKey" type="password" placeholder="sk-ant-…" spellcheck="false"></div>
+  <div id="aiUrlRow"><label for="aiUrl">Local server address</label><input id="aiUrl" placeholder="http://localhost:11434" spellcheck="false"></div>
+  <div id="aiModelRow"><label for="aiModel">Model</label><input id="aiModel" spellcheck="false"></div>
+  <div class="row"><button class="play" id="aiSave" style="padding:10px 22px;font-size:15px">Save</button><button class="sec" id="aiTest">Test</button><span style="flex:1"></span><button class="sec" id="aiClose">Close</button></div>
+  <div class="msg" id="aiMsg"></div>
+</div></div>
 <script>
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.5.0', items: [
+      'Talk to anyone: walk up and press E, then type. They stop, turn to you and answer as themselves, knowing their job, where they are, the time of day, nearby places, and whether you hit them. They remember earlier conversations with you.',
+      'Real conversations need a model: open Conversation settings (bottom of this panel) and choose Claude with an Anthropic API key, or a free model on this computer through Ollama or LM Studio. Without one, people use simple built-in replies.',
+      'Phones: press P to hold your phone up (first person) and click its apps: Money, Work, Map and Talks. Citizens check their phones while they wait and hang around.',
+      'Money: cash on you and a bank balance, saved with your character. Cash machines on shop walls (E) take deposits and give withdrawals.',
+      'Work: hot dog carts in the parks and plazas. Press E at one to start a shift; passers-by queue up and buy. $16 an hour paid to your bank when you finish, tips in cash as you go.'
+    ] },
     { v: '0.4.0', items: [
       'Ragdolls are back: anyone knocked over by a punch or a car goes limp, flies with the hit, tumbles and settles, then gets back up.',
       'New cars: real body shapes with bonnets, windscreens, pillars, wheel arches, lights, bumpers, number plates and mirrors. Cars in play have see-through glass, seats, a dashboard and a steering wheel.',
@@ -163,6 +196,23 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
   };
   if (window.launcher.hostInfo) window.launcher.hostInfo().then(h => { if (h && h.ok) showHost(h); });
   $('paddr').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  // conversation settings
+  const aiShow = () => {
+    const v = $('aiProv').value;
+    $('aiKeyRow').classList.toggle('hidden', v !== 'anthropic'); $('aiUrlRow').classList.toggle('hidden', v !== 'openai'); $('aiModelRow').classList.toggle('hidden', v === 'off');
+    $('aiModel').placeholder = v === 'anthropic' ? 'claude-haiku-5-5' : 'llama3.2';
+  };
+  const aiForm = () => ({ provider: $('aiProv').value, key: $('aiKey').value.trim(), model: $('aiModel').value.trim(), url: $('aiUrl').value.trim() });
+  $('aiOpen').onclick = async () => {
+    const o = await window.launcher.aiGet();
+    $('aiProv').value = o.provider; $('aiModel').value = o.model; $('aiUrl').value = o.url; $('aiKey').value = '';
+    $('aiKey').placeholder = o.hasKey ? 'saved (leave empty to keep it)' : 'sk-ant-…';
+    $('aiMsg').textContent = ''; aiShow(); $('aiPanel').classList.remove('hidden');
+  };
+  $('aiProv').onchange = aiShow;
+  $('aiClose').onclick = () => $('aiPanel').classList.add('hidden');
+  $('aiSave').onclick = async () => { await window.launcher.aiSet(aiForm()); $('aiMsg').textContent = 'Saved.'; };
+  $('aiTest').onclick = async () => { $('aiMsg').textContent = 'Asking…'; const r = await window.launcher.aiTest(aiForm()); $('aiMsg').textContent = (r.ok ? 'Answer: ' : 'Problem: ') + r.text; };
   $('restart').onclick = () => window.launcher.installUpdate();
   $('check').onclick = () => window.launcher.checkUpdates();
 }
