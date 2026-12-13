@@ -15,7 +15,7 @@ function start(opts = {}) {
   const W = CITY.world(city);
   const profiles = saved.profiles || {};   // by lower-case name: last place and look
   const players = new Map();               // hub client id -> player
-  const hub = new Hub({ port: opts.port, protocol: CITY.PROTOCOL, tickRate: 30, sendEvery: 2, log });
+  const hub = new Hub({ port: opts.port, protocol: CITY.PROTOCOL, tickRate: 30, sendEvery: 2, log, onListen: opts.onListen, onError: e => { clearInterval(saver); if (opts.onError) opts.onError(e); } });
   const r2 = v => Math.round(v * 100) / 100;
   let dirty = false;
 
@@ -83,7 +83,7 @@ function start(opts = {}) {
 
   function keep(p) { profiles[p.key] = { x: r2(p.s.x), y: r2(p.s.y), z: r2(p.s.z), yaw: r2(p.s.yaw), look: p.look, seen: Date.now() }; dirty = true; }
   function save() { for (const p of players.values()) keep(p); if (!dirty) return; if (store.save({ v: 1, seed, profiles })) dirty = false; }
-  const saver = setInterval(save, 60000);
+  var saver = setInterval(save, 60000);
 
   return {
     hub, city, world: W, players, profiles, save,

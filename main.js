@@ -2,6 +2,7 @@
 const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
 const path = require('path');
 const { autoUpdater } = require('electron-updater');
+const os = require('os');
 
 // Let the game's synthesized audio start without an extra click.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -10,6 +11,36 @@ let launcherWin = null;
 let gameWin = null;
 let lastStatus = { state: 'idle' };
 let updateReady = false;
+let host = null;   // the City server running inside this app (Host & Play)
+
+// addresses other computers on the same network can use to reach this one
+function lanAddresses() {
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(a.address);
+  return out;
+}
+
+// start the server once; try the next ports if 7778 is taken (for example by another copy of the server)
+function startHost() {
+  if (host && host.ready) return Promise.resolve(host.info);
+  const S = require('./server/server.js');
+  const save = path.join(app.getPath('userData'), 'world.json');
+  const tryPort = port => new Promise((resolve, reject) => {
+    const srv = S.start({ port, save, log: m => console.log('[city]', m), onListen: () => resolve(srv), onError: e => reject(Object.assign(e, { port })) });
+  });
+  const attempt = async () => {
+    let last;
+    for (let port = 7778; port < 7784; port++) {
+      try { const srv = await tryPort(port); host = { srv, ready: true, info: { port, addrs: lanAddresses(), save } }; return host.info; }
+      catch (e) { last = e; if (e.code !== 'EADDRINUSE') break; }
+    }
+    host = null;
+    throw new Error(last && last.code === 'EADDRINUSE' ? 'Ports 7778 to 7783 are all in use on this computer.' : 'Could not start the server: ' + (last ? last.message : 'unknown error'));
+  };
+  host = { ready: false, pending: attempt() };
+  return host.pending;
+}
+function stopHost() { if (host && host.srv) { try { host.srv.stop(); } catch (e) { } } host = null; }
 
 function sendStatus(status) {
   lastStatus = status;
@@ -73,8 +104,13 @@ function setupUpdater() {
 
 ipcMain.handle('get-info', () => ({ version: app.getVersion(), status: lastStatus, packaged: app.isPackaged }));
 ipcMain.on('play', (e, q) => createGame({ server: String((q && q.server) || ''), launch: '1' }));
+ipcMain.handle('host', async () => {
+  try { const info = host && host.pending && !host.ready ? await host.pending : await startHost(); return { ok: true, ...info }; }
+  catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('host-info', () => host && host.ready ? { ok: true, ...host.info } : { ok: false });
 ipcMain.on('check-updates', () => { if (app.isPackaged) autoUpdater.checkForUpdates().catch(() => {}); });
-ipcMain.on('install-update', () => { if (updateReady) autoUpdater.quitAndInstall(false, true); });
+ipcMain.on('install-update', () => { if (updateReady) { stopHost(); autoUpdater.quitAndInstall(false, true); } });
 ipcMain.on('open-external', (e, url) => { if (/^https:\/\//.test(url)) shell.openExternal(url); });
 ipcMain.on('quit', () => app.quit());
 ipcMain.on('game-res', (e, o) => {
@@ -96,4 +132,5 @@ else {
     launcherWin.webContents.once('did-finish-load', () => setupUpdater());
   });
   app.on('window-all-closed', () => app.quit());
+  app.on('before-quit', () => stopHost()); // saves the hosted world
 }

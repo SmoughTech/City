@@ -14,12 +14,17 @@ class Hub {
     this.tickNo = 0;
     this.time = 0;
     this.game = null;
+    this.onListen = o.onListen || null;
+    this.onError = o.onError || null;
   }
 
   start(game) {
     this.game = game;
     this.wss = new WebSocket.Server({ port: this.port, perMessageDeflate: false, maxPayload: 64 * 1024 });
     this.wss.on('connection', ws => this.accept(ws));
+    this.wss.on('listening', () => { if (this.onListen) this.onListen(this.port); });
+    // a busy port or a refused address: stop cleanly and tell the owner instead of crashing the process
+    this.wss.on('error', e => { this.log('server error: ' + e.message); this.stop(); if (this.onError) this.onError(e); });
     const dt = 1 / this.tickRate;
     let last = process.hrtime.bigint(), acc = 0;
     this.timer = setInterval(() => {
@@ -33,6 +38,7 @@ class Hub {
   }
 
   stop() {
+    if (this.stopped) return; this.stopped = true;
     clearInterval(this.timer); clearInterval(this.pinger);
     for (const c of this.clients.values()) try { c.ws.close(1001, 'server stopping'); } catch (e) { }
     if (this.wss) this.wss.close();

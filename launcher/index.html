@@ -21,6 +21,10 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 .fields input:focus{border-color:var(--accent)}
 .play{border:0;background:var(--accent);color:#fff;font:800 17px system-ui;letter-spacing:.06em;padding:12px 34px;border-radius:12px;cursor:pointer}
 .play:hover{background:var(--accent2)}
+.play.alt{background:#eef2f5;color:var(--ink)}
+.play.alt:hover{background:#e2e8ed}
+.play[disabled]{opacity:.6;cursor:default}
+.hostinfo b{color:var(--ink);user-select:text}
 .play:focus-visible,.sec:focus-visible{outline:2px solid var(--accent2);outline-offset:3px}
 .hostinfo{font-size:12px;color:var(--dim);min-height:16px}
 .statusrow{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding-top:10px}
@@ -50,10 +54,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
     <div class="title"><h1>CITY</h1><p>Live your life downtown.</p></div>
     <div class="playbar">
       <div class="fields">
-        <label>Server<input id="paddr" placeholder="ws://192.168.1.20:7778" spellcheck="false"></label>
-        <button class="play" id="join">PLAY</button>
+        <button class="play" id="host">HOST &amp; PLAY</button>
+        <label>Or join a server<input id="paddr" placeholder="ws://192.168.1.20:7778" spellcheck="false"></label>
+        <button class="play alt" id="join">JOIN</button>
       </div>
-      <span class="hostinfo" id="hostinfo">Enter the server address you were given, then Play.</span>
+      <span class="hostinfo" id="hostinfo">Host &amp; Play runs your own city on this computer. To play on someone else's, enter their address and Join.</span>
       <div class="statusrow">
         <div class="status">
           <div class="line" id="statusLine">Starting…</div>
@@ -75,6 +80,10 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
 {
   // Notes for builds already installed. New release notes come from the GitHub release text.
   const LOCAL_NOTES = [
+    { v: '0.2.0', items: [
+      'Host & Play: run your own city on this computer with one click. Your world saves on this computer, and friends on your home network can join you with the address shown under the button.',
+      'Join still works for playing on someone else\'s server.'
+    ] },
     { v: '0.1.0', items: [
       'First build of City: a downtown island of 25 blocks with streets, crossings, traffic lights, parked cars, shops, walk-ups with fire escapes, a tower block, a diner and a park with a basketball court.',
       'Make your own citizen: body, skin, hair, clothes, height and build.',
@@ -125,6 +134,18 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1
     $('paddr').value = a; saveProf(); window.launcher.play({ server: a });
   };
   $('join').onclick = go;
+  const showHost = h => {
+    const lan = (h.addrs || []).map(a => `<b>ws://${esc(a)}:${h.port}</b>`).join(' or ');
+    $('hostinfo').innerHTML = `Your city is open on this computer (port ${h.port}).` + (lan ? ` Friends on your network can join at ${lan}.` : '');
+  };
+  $('host').onclick = async () => {
+    $('host').disabled = true; $('hostinfo').textContent = 'Starting your city…';
+    const h = await window.launcher.host();
+    $('host').disabled = false;
+    if (!h.ok) { $('hostinfo').textContent = h.error; return; }
+    showHost(h); window.launcher.play({ server: `ws://localhost:${h.port}` });
+  };
+  if (window.launcher.hostInfo) window.launcher.hostInfo().then(h => { if (h && h.ok) showHost(h); });
   $('paddr').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   $('restart').onclick = () => window.launcher.installUpdate();
   $('check').onclick = () => window.launcher.checkUpdates();
