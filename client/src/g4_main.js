@@ -50,7 +50,7 @@ const Game = {
         this.hour = m.h; Sky.apply(this.hour);
         this.preview(null);
         this.myLook = m.me.look;
-        this.me = new Person(m.me.look); GFX.scene.add(this.me.root);
+        this.me = new Person(m.me.look, { seed: m.me.name }); GFX.scene.add(this.me.root);
         for (const p of m.players) this.addPerson(p);
         Cam.yaw = m.at[3]; Cam.pitch = 0.3; Cam.want = Cam.dist = 6;
         Money.set(m); Money.wage = m.wage || 16; this.ai = m.ai;
@@ -75,9 +75,9 @@ const Game = {
       shift: m => Work.set(m),
       sale: m => { if (m.by === Net.id) { Work.sales++; Work.tips += m.tip || 0; Work.hud(); } const n = this.who(m.id); if (n) n.say(m.tip ? pick2(['Thanks!', 'Keep the change.', 'Smells great!', 'Perfect, thanks.']) : pick2(['Thanks.', 'Cheers.'])); },
       pu: m => { if (m.id === Net.id) return; const p = this.who(m.id); if (p) p.punch(m.side); },
-      hit: m => { const p = this.who(m.id); if (p) p.flinch(); if (m.id === Net.id) this.shake = Math.max(this.shake, 0.25); },
+      hit: m => { const p = this.who(m.id); if (p) { p.flinch(); Voice.react(p, Math.random() < 0.5 ? 'grunt' : 'oof'); } if (m.id === Net.id) this.shake = Math.max(this.shake, 0.25); },
       // knocked over: the body goes limp with the blow's direction and force
-      down: m => { const p = this.who(m.id); if (p) p.push = new V3(m.dx * m.sp, 1.5 + m.sp * 0.35, m.dz * m.sp); if (m.id === Net.id) this.shake = Math.max(this.shake, 0.5); },
+      down: m => { const p = this.who(m.id); if (p) { p.push = new V3(m.dx * m.sp, 1.5 + m.sp * 0.35, m.dz * m.sp); Voice.react(p, 'yelp'); } if (m.id === Net.id) this.shake = Math.max(this.shake, 0.5); },
       crash: m => { const d = Math.hypot(m.x - this.view.x, m.z - this.view.z); if (d < 25) this.shake = Math.max(this.shake, m.k * (1 - d / 25) * 0.6); },
       veh: m => { if (m.id) { Cam.want = 7.5; this.fightUntil = 0; } else { Cam.want = 6; } },
       fail: reason => { this.mode = 'creator'; UI.failed(reason); },
@@ -85,7 +85,7 @@ const Game = {
     });
   },
   who(id) { return id === Net.id ? this.me : this.people.get(id) || Crowd.views.get(id); },
-  addPerson(p) { if (p.id === Net.id || this.people.has(p.id)) return; const P = new Person(p.look, { name: p.name }); GFX.scene.add(P.root); this.people.set(p.id, P); },
+  addPerson(p) { if (p.id === Net.id || this.people.has(p.id)) return; const P = new Person(p.look, { name: p.name, seed: p.name }); GFX.scene.add(P.root); this.people.set(p.id, P); },
   reset() {
     if (this.me) { this.me.dispose(); this.me = null; }
     for (const p of this.people.values()) p.dispose(); this.people.clear(); Net.others.clear();
@@ -106,6 +106,7 @@ const Game = {
     }
     if ((this.skyT = (this.skyT || 0) - dt) <= 0) { this.skyT = 0.5; Sky.apply(this.hour); }
     CityView.signals(Net.serverNow());
+    Voice.listen(GFX.camera);
     GFX.render();
     Input.endFrame();
   },

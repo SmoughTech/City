@@ -148,7 +148,7 @@ button{font:inherit;cursor:pointer}
     <div class="row" id="srvRow"><label for="cServer">Server</label><input type="text" id="cServer" spellcheck="false" placeholder="ws://192.168.1.20:7778"></div>
   </div>
   <footer>
-    <div style="display:flex;gap:8px"><button class="ghost" id="cRandom" style="flex:1">Randomise</button><button class="ghost hide" id="cCancel" style="flex:1">Cancel</button></div>
+    <div style="display:flex;gap:8px"><button class="ghost" id="cRandom" style="flex:1">Randomise</button><button class="ghost" id="cVoice" style="flex:1">Hear my voice</button><button class="ghost hide" id="cCancel" style="flex:1">Cancel</button></div>
     <button class="go" id="cGo">Enter the city</button>
     <div id="cStatus"></div>
   </footer>
@@ -187,6 +187,8 @@ button{font:inherit;cursor:pointer}
   <div class="set"><span>Shadows</span><input type="checkbox" id="mShadows"></div>
   <div class="set"><span>Mouse speed</span><input type="range" id="mSens" min="0.0008" max="0.006" step="0.0002"></div>
   <div class="set"><span>Invert mouse</span><input type="checkbox" id="mInvert"></div>
+  <div class="set"><span>Voices</span><input type="checkbox" id="mVoice"></div>
+  <div class="set"><span>Voice volume</span><input type="range" id="mVol" min="0" max="1.5" step="0.05"></div>
   <button class="ghost" id="mLeave">Leave the city</button>
 </div></div>
 

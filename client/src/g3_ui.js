@@ -39,15 +39,24 @@ const UI = {
     $('cHeight').oninput = e => { this.look.height = +e.target.value; this.changed(); };
     $('cBuild').oninput = e => { this.look.build = +e.target.value; this.changed(); };
     $('cRandom').onclick = () => { this.look = CITY.randomLook(); this.changed(); };
+    // your voice comes from your body and name; hear it before you go in
+    $('cVoice').onclick = () => {
+      const ctx = Voice.ensure(); if (!ctx) return;
+      const name = ($('cName').value || '').trim(), v = Voice.make(CITY.cleanLook(this.look), name + JSON.stringify(CITY.cleanLook(this.look)));
+      const g = ctx.createGain(); g.gain.value = 1; g.connect(Voice.master);
+      Voice.render(ctx, g, name ? `Hi, I'm ${name.split(' ')[0]}. Nice to meet you.` : 'Hi there. Nice to meet you.', v, ctx.currentTime + 0.05);
+    };
     $('cGo').onclick = () => this.go();
     $('cCancel').onclick = () => this.closeCreator();
     $('cName').addEventListener('keydown', e => { if (e.key === 'Enter') this.go(); });
     this.mark();
     // pause menu
-    const set = store.get('settings', { shadows: true, sens: 0.0024, invert: false });
-    $('mShadows').checked = set.shadows; $('mSens').value = set.sens; $('mInvert').checked = set.invert;
-    Cam.sens = set.sens; Cam.invert = set.invert; if (!set.shadows) GFX.setShadows(false);
-    const saveSet = () => store.set('settings', { shadows: $('mShadows').checked, sens: +$('mSens').value, invert: $('mInvert').checked });
+    const set = Object.assign({ shadows: true, sens: 0.0024, invert: false, voice: true, vol: 0.8 }, store.get('settings', {}));
+    $('mShadows').checked = set.shadows; $('mSens').value = set.sens; $('mInvert').checked = set.invert; $('mVoice').checked = set.voice; $('mVol').value = set.vol;
+    Cam.sens = set.sens; Cam.invert = set.invert; if (!set.shadows) GFX.setShadows(false); Voice.on = set.voice; Voice.setVolume(set.vol);
+    const saveSet = () => store.set('settings', { shadows: $('mShadows').checked, sens: +$('mSens').value, invert: $('mInvert').checked, voice: $('mVoice').checked, vol: +$('mVol').value });
+    $('mVoice').onchange = e => { Voice.on = e.target.checked; saveSet(); };
+    $('mVol').oninput = e => { Voice.setVolume(+e.target.value); saveSet(); };
     $('mShadows').onchange = e => { GFX.setShadows(e.target.checked); saveSet(); };
     $('mSens').oninput = e => { Cam.sens = +e.target.value; saveSet(); };
     $('mInvert').onchange = e => { Cam.invert = e.target.checked; saveSet(); };

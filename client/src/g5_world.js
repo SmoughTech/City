@@ -44,7 +44,7 @@ const Crowd = {
     // build a few new people per frame so a crowd arriving does not stall the game
     for (let k = 0; k < 6 && this.queue.length; k++) {
       const id = this.queue.shift(), o = Net.ents.get(id); if (!o || !o.info.look) continue;
-      const p = new Person(o.info.look, { lod: true }); GFX.scene.add(p.root); this.views.set(id, p);
+      const p = new Person(o.info.look, { lod: true, seed: o.info.name }); GFX.scene.add(p.root); this.views.set(id, p);
     }
     const W = CityView.world;
     for (const [id, p] of this.views) {
@@ -55,6 +55,9 @@ const Crowd = {
       const d = Math.hypot(st.x - cam.x, st.z - cam.z);
       p.setFar(d > 42);
       st.serve = false;
+      // someone who starts running away sometimes screams
+      if (st.flee && !p.fled && d < 30 && Math.random() < 0.4) Voice.react(p, 'scream');
+      p.fled = !!st.flee;
       p.update(dt, st);
     }
   },

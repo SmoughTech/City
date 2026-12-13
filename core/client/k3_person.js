@@ -12,6 +12,7 @@ class Person {
     this.yaw = 0; this.speed = 0; this.t = Math.random() * 10;
     this.label = null; this.lod = !!opts.lod; this.isFar = false;
     this.pose = { guard: 0, down: 0, seat: 0, punch: 0, side: 0, flinch: 0, phone: 0, serve: 0 };
+    this.voiceSeed = opts.seed || opts.name || '';
     this.setLook(look);
     if (opts.name) this.setName(opts.name);
   }
@@ -27,6 +28,7 @@ class Person {
   }
   setLook(look) {
     const L = CITY.LOOK, l = this.look = CITY.cleanLook(look);
+    if (typeof Voice !== 'undefined') this.voice = Voice.make(l, this.voiceSeed + JSON.stringify(l)); // their own voice, from their body
     if (this.body) { this.body.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.root.remove(this.body); }
     const skin = L.skin[l.skin], hairC = L.hairCol[l.hairCol], top = L.cloth[l.topCol], bot = L.cloth[l.botCol], shoe = L.shoes[l.shoes];
     const topK = L.top[l.top], botK = L.bottom[l.bottom], hairK = L.hair[l.hair];
@@ -122,8 +124,9 @@ class Person {
     this.root.add(sp);
   }
   // a speech bubble over the head for a few seconds
-  say(text) {
+  say(text, quiet) {
     this.unsay();
+    if (!quiet && typeof Voice !== 'undefined') Voice.speak(this, text);
     const cv = document.createElement('canvas'), x = cv.getContext('2d'), W = 512, pad = 22, font = '500 26px system-ui, Segoe UI, sans-serif';
     x.font = font;
     const words = String(text).split(/\s+/), lines = []; let cur = '';
